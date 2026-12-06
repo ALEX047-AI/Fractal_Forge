@@ -37,7 +37,7 @@ npm --prefix frontend run build
 backend/
   core/        viewport.py escape.py jit.py newton.py lyapunov.py geometric.py mandelbulb.py
                registry.py compute.py field.py cancel.py perturb.py (глубокое масштабирование)
-  formula/     parser.py evaluator.py compiler.py (JIT из AST) bench.py __init__.py (примеры)
+  formula/     parser.py interpreter.py evaluator.py compiler.py (JIT из AST) bench.py __init__.py (примеры)
   inverse/     masks.py metrics.py families.py objective.py search.py discovery.py benchmark.py store.py
   render/      palettes.py colorize.py pipeline.py
   research/    boxcount.py experiments.py references.py batch.py store.py studies.py
@@ -45,6 +45,8 @@ backend/
   animation/   timeline.py
   storage/     projects.py
   api/         schemas.py routes.py routes_inverse.py routes_gpu.py routes_research_batch.py
+  messages/    каталог кодов ошибок RU/EN (common, core, science)
+  errors.py security.py server.py (точка входа для десктопа: свободный порт, строка готовности, сторож)
   jobs.py config.py main.py engine.py (совместимость с MVP)
 frontend/src/
   api/         client.ts types.ts           — контракт с backend
@@ -54,6 +56,8 @@ frontend/src/
 tests/         pytest (ядро, deep zoom, формулы и JIT, обратный поиск, исследования, пакетный анализ, discovery,
                хранение, рендер, GPU API, API)
 scripts/       ffctl.py (запуск), measure_performance.py, run_discovery_study.py
+desktop/       Electron-оболочка (src/main.js, server.js), electron-builder.yml, тесты жизненного цикла
+packaging/     PyInstaller (pyinstaller/), smoke-тест сервера, тесты установки Windows/Linux, PKGBUILD, иконки
 ```
 
 ## Как добавить семейство фракталов
@@ -90,10 +94,15 @@ python -m backend.formula.bench
 python scripts/measure_performance.py --port 8000 --pid <PID сервера>
 ```
 
+## Ошибки и локализация
+Ошибку, которую увидит пользователь, поднимайте как `FFError("<код>", **параметры)` и добавьте код с парой
+текстов RU/EN в `backend/messages/<область>.py`. Тест `tests/test_errors.py` проверяет, что каждый
+использованный код есть в каталоге и плейсхолдеры совпадают.
+
 ## Как добавить шаблон в обратный поиск
 Добавьте запись в `backend/inverse/families.py` (`fixed` — постоянные параметры, `params` — свободные с
 границами, `complexity`); для шаблонов на формулах параметр `a` передаётся через `a_re`/`a_im`.
 Добавьте тест восстановления в `tests/test_inverse.py`.
 
 ## Переменные окружения
-`FF_PORT` (порт для ffctl), `FRACTALFORGE_DATA`, `FF_DISABLE_JIT`, `FF_MAX_RENDER_PIXELS`, `FF_MAX_EXPORT_PIXELS`, `FF_MAX_SIDE`, `FF_MAX_ITER`, `FF_MAX_WORK`, `FF_REQUEST_TIMEOUT`, `FF_MAX_JOBS`, `FF_MAX_UPLOAD`, `FF_MAX_UPLOAD_PIXELS`, `FF_MAX_3D_PIXELS`, `FF_MAX_FRAMES`, `FF_CACHE_BYTES`.
+`FF_API_TOKEN` (сессионный токен API), `FF_USER_DIRS=1` (каталоги платформы вместо `./data`), `FF_ALLOWED_HOSTS` (дополнительные имена хоста), `FF_PORT` (порт для ffctl), `FRACTALFORGE_DATA`, `FF_DISABLE_JIT`, `FF_MAX_RENDER_PIXELS`, `FF_MAX_EXPORT_PIXELS`, `FF_MAX_SIDE`, `FF_MAX_ITER`, `FF_MAX_WORK`, `FF_REQUEST_TIMEOUT`, `FF_MAX_JOBS`, `FF_MAX_UPLOAD`, `FF_MAX_UPLOAD_PIXELS`, `FF_MAX_3D_PIXELS`, `FF_MAX_FRAMES`, `FF_CACHE_BYTES`.

@@ -1,7 +1,7 @@
 {
   "name": "fractalforge",
   "productName": "FractalForge",
-  "version": "1.0.0",
+  "version": "1.0.0-rc.2",
   "description": "FractalForge — fractal geometry research and visualisation environment",
   "author": "Sukharev Engineering Lab",
   "homepage": "https://github.com/ALEX047-AI/Fractal_Forge",
@@ -12,7 +12,7 @@
     "smoke": "electron . --smoke-test",
     "dist:win": "electron-builder --win --x64 --publish never",
     "dist:linux": "electron-builder --linux --x64 --publish never",
-    "test": "node --test test/"
+    "test": "node --test \"test/**/*.test.js\""
   },
   "devDependencies": {
     "electron": "^45.6.1",

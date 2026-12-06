@@ -1,4 +1,5 @@
 """PyInstaller entry point for the packaged server (see fractalforge-server.spec)."""
+
 import multiprocessing
 import sys
 

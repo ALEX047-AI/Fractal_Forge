@@ -38,8 +38,14 @@ jobs:
       - name: Build packages (AppImage, deb, pacman, rpm, tar.gz)
         working-directory: desktop
         run: npm ci && npx electron-builder --linux --x64 --publish never
-      - name: Arch PKGBUILD source tarball
-        run: cp packaging/arch/PKGBUILD packaging/arch/fractalforge.install build/desktop/
+      - name: Arch PKGBUILD for this version
+        run: |
+          VER=$(node -p "require('./desktop/package.json').version")
+          PKGVER=$(echo "$VER" | sed -e 's/-//g' -e 's/rc\./rc/')
+          SUM=$(sha256sum "build/desktop/fractalforge-${VER}-linux-x64.tar.gz" | cut -d' ' -f1)
+          sed -e "s/^_ver=.*/_ver=${VER}/" -e "s/^pkgver=.*/pkgver=${PKGVER}/"               -e "s/^sha256sums=.*/sha256sums=('${SUM}')/" packaging/arch/PKGBUILD > build/desktop/PKGBUILD
+          cp packaging/arch/fractalforge.install build/desktop/
+          grep -E '^(_ver|pkgver|sha256sums)=' build/desktop/PKGBUILD
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64
