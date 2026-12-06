@@ -36,3 +36,7 @@ dist_archives/
 
 # Launcher logs
 logs/
+
+# Build outputs (installers, PyInstaller) and desktop dependencies
+/build/
+desktop/node_modules/
