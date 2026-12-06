@@ -72,7 +72,8 @@ if [ "$kind" != appimage ]; then
   echo "-- uninstall"
   case "$kind" in
     deb) apt-get remove -y fractalforge ;;
-    pacman|makepkg) pacman -R --noconfirm fractalforge ;;
+    pacman) pacman -R --noconfirm fractalforge ;;
+    makepkg) pacman -R --noconfirm fractalforge-bin ;;
     rpm) dnf remove -y fractalforge ;;
   esac
   test ! -e /opt/FractalForge/fractalforge
