@@ -74,10 +74,17 @@ def _process_alive(pid: int) -> bool:
     return True
 
 
-def _watch_parent(pid: int, server: uvicorn.Server, log: logging.Logger) -> None:
-    while not server.should_exit:
+def _watch_parent(pid: int, holder: dict[str, uvicorn.Server], log: logging.Logger) -> None:
+    """Stop when the parent disappears; started before the heavy imports so a
+    shell killed during start-up does not leave a server loading in the background."""
+    while True:
+        server = holder.get("server")
+        if server is not None and server.should_exit:
+            return
         if not _process_alive(pid):
             log.warning("parent process %s is gone, shutting down", pid)
+            if server is None or not server.started:
+                os._exit(0)  # still importing: nothing to shut down gracefully
             server.should_exit = True
             return
         time.sleep(PARENT_POLL_S)
@@ -120,14 +127,17 @@ def main(argv: list[str] | None = None) -> int:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind((args.host, args.port))
 
+    holder: dict[str, uvicorn.Server] = {}
+    if args.parent_pid:
+        threading.Thread(
+            target=_watch_parent, args=(args.parent_pid, holder, log), daemon=True, name="ff-parent-watch"
+        ).start()
+
     from .main import app  # noqa: PLC0415  # import after logging is configured
 
     config = uvicorn.Config(app, log_config=None, access_log=False, lifespan="on")
     server = _AnnouncingServer(config, sock)
-    if args.parent_pid:
-        threading.Thread(
-            target=_watch_parent, args=(args.parent_pid, server, log), daemon=True, name="ff-parent-watch"
-        ).start()
+    holder["server"] = server
     log.info(
         "FractalForge %s starting on %s:%s (token %s)",
         __version__,
