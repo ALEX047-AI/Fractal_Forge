@@ -35,6 +35,12 @@ jobs:
       - name: Build installers (NSIS, MSI, portable ZIP)
         working-directory: desktop
         run: npm ci && npx electron-builder --win --x64 --publish never
+      - name: Name the portable archive
+        # electron-builder applies the MSI artifact name to the zip target; rename it explicitly.
+        shell: pwsh
+        run: |
+          Get-ChildItem build/desktop/*-windows-x64.zip | Rename-Item -NewName { $_.Name -replace '-windows-x64\.zip$', '-windows-x64-portable.zip' }
+          foreach ($p in '*-setup.exe', '*.msi', '*-portable.zip') { if (-not (Get-ChildItem build/desktop/$p)) { throw "missing $p" } }
       - name: Install silently, smoke-test the installed app, uninstall
         shell: pwsh
         run: ./packaging/windows/test-install.ps1 -Installer (Get-ChildItem build/desktop/*-setup.exe).FullName
