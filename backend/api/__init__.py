@@ -1,21 +1,16 @@
 """HTTP API package.
 
-``routes.py`` holds the core endpoints; every ``routes_<name>.py`` module that
-defines ``router`` (an ``APIRouter``) is discovered and mounted automatically,
-so subsystems can add endpoints without editing ``main.py``.
+``routes.py`` holds the core endpoints; subsystems keep their endpoints in
+``routes_<name>.py``. The list below is explicit on purpose: runtime discovery
+with ``pkgutil`` finds nothing inside a PyInstaller archive, which silently
+dropped these routes from the packaged build.
 """
 from __future__ import annotations
 
-import importlib
-import pkgutil
-from typing import Any
+from fastapi import APIRouter
 
 
-def extra_routers() -> list[Any]:
-    out = []
-    for mod in sorted(pkgutil.iter_modules(__path__), key=lambda m: m.name):
-        if mod.name.startswith("routes_"):
-            module = importlib.import_module(f"{__name__}.{mod.name}")
-            if hasattr(module, "router"):
-                out.append(module.router)
-    return out
+def extra_routers() -> list[APIRouter]:
+    from . import routes_gpu, routes_inverse, routes_research_batch  # noqa: PLC0415  # avoid import cycles at package import
+
+    return [routes_gpu.router, routes_inverse.router, routes_research_batch.router]

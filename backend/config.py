@@ -3,9 +3,11 @@
 All limits can be overridden with environment variables so that a weaker or a
 stronger machine can be accommodated without code changes.
 """
+
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -50,8 +52,86 @@ class Limits:
 LIMITS = Limits()
 
 
+APP_NAME = "FractalForge"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def is_frozen() -> bool:
+    """True inside the packaged (PyInstaller) desktop build."""
+    return bool(getattr(sys, "frozen", False))
+
+
+def _platform_dirs() -> dict[str, Path]:
+    """Per-user locations following each platform's conventions.
+
+    Windows: data and config in %APPDATA% (roaming, survives reinstall),
+    cache and logs in %LOCALAPPDATA%. Linux and other POSIX systems: the XDG
+    base directory specification with its documented fallbacks.
+    """
+    home = Path.home()
+    if sys.platform == "win32":
+        roaming = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming") / APP_NAME
+        local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local") / APP_NAME
+        return {
+            "data": roaming / "data",
+            "config": roaming / "config",
+            "cache": local / "cache",
+            "logs": local / "logs",
+        }
+    if sys.platform == "darwin":
+        lib = home / "Library"
+        return {
+            "data": lib / "Application Support" / APP_NAME,
+            "config": lib / "Preferences" / APP_NAME,
+            "cache": lib / "Caches" / APP_NAME,
+            "logs": lib / "Logs" / APP_NAME,
+        }
+
+    def xdg(var: str, fallback: Path) -> Path:
+        value = os.environ.get(var)
+        # The XDG spec says relative paths are invalid and must be ignored.
+        return Path(value) if value and Path(value).is_absolute() else fallback
+
+    name = APP_NAME.lower()
+    state = xdg("XDG_STATE_HOME", home / ".local" / "state") / name
+    return {
+        "data": xdg("XDG_DATA_HOME", home / ".local" / "share") / name,
+        "config": xdg("XDG_CONFIG_HOME", home / ".config") / name,
+        "cache": xdg("XDG_CACHE_HOME", home / ".cache") / name,
+        "logs": state / "logs",
+    }
+
+
+def user_dir(kind: str) -> Path:
+    """Directory for ``kind`` in {"data", "config", "cache", "logs"}, created on demand.
+
+    Resolution order: ``FRACTALFORGE_DATA`` (one root with sub-folders — used by
+    tests and portable installs), platform directories for the packaged app or
+    when ``FF_USER_DIRS=1``, otherwise ``<repo>/data`` for a source checkout.
+    """
+    if kind not in ("data", "config", "cache", "logs"):
+        raise KeyError(kind)
+    override = os.environ.get("FRACTALFORGE_DATA")
+    if override:
+        root = Path(override)
+        path = root if kind == "data" else root / kind
+    elif is_frozen() or os.environ.get("FF_USER_DIRS") == "1":
+        path = _platform_dirs()[kind]
+    else:
+        path = REPO_ROOT / "data" if kind == "data" else REPO_ROOT / "data" / kind
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def data_dir() -> Path:
-    """Directory for projects, library collections and job artefacts."""
-    root = Path(os.environ.get("FRACTALFORGE_DATA", Path(__file__).resolve().parent.parent / "data"))
-    root.mkdir(parents=True, exist_ok=True)
-    return root
+    """Directory for projects, library collections, experiments and studies."""
+    return user_dir("data")
+
+
+def cache_dir() -> Path:
+    """Disposable files: job artefacts, temporary exports."""
+    return user_dir("cache")
+
+
+def logs_dir() -> Path:
+    return user_dir("logs")
