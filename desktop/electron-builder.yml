@@ -56,6 +56,9 @@ msi:
 
 linux:
   icon: build/icon.png
+  # No personal e-mail in package metadata: point users to the project's issue tracker instead.
+  maintainer: Sukharev Engineering Lab <https://github.com/ALEX047-AI/Fractal_Forge/issues>
+  vendor: Sukharev Engineering Lab
   # applies to tar.gz (used by PKGBUILD); the other targets name their own artifacts
   artifactName: fractalforge-${version}-linux-x64.${ext}
   category: Education
