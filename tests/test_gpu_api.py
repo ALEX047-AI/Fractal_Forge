@@ -1,4 +1,5 @@
 """Endpoints for the browser GPU renderer: palette LUT and the raw reference field."""
+
 import json
 
 import numpy as np

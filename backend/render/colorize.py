@@ -3,23 +3,32 @@
 Colouring never changes the field — tests assert that escape data are identical
 for every palette.
 """
+
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 
 from ..core.field import DENSITY, ESCAPE, LYAPUNOV, MASK, NEWTON, Field
+from ..errors import FFError
 from .palettes import HEX, build_lut, hex_to_rgb, resolve
 
 COLOR_MODES = ("cyclic", "normalized", "log", "histogram")
+DENSITY_RANGE = (0.01, 100.0)
+CONTRAST_RANGE = (0.1, 10.0)
+#: cyclic mode: palette periods per iteration at density 1 (the WebGL shader uses the same value)
+CYCLIC_SCALE = 0.02
 
 
 @dataclass
 class ColorParams:
+    """Colouring settings; independent of the mathematics (see module docstring)."""
+
     palette: str = "cosmic"
-    stops: Optional[list[dict[str, Any]]] = None
+    stops: list[dict[str, Any]] | None = None
     interpolation: str = "linear"
     color_mode: str = "cyclic"
     color_density: float = 1.0
@@ -27,21 +36,25 @@ class ColorParams:
     contrast: float = 1.0
     invert: bool = False
     interior_color: str = "#070a12"
-    reference: Optional[np.ndarray] = field(default=None, repr=False)  # sorted values for tiled histogram
+    reference: np.ndarray | None = field(default=None, repr=False)  # sorted values for tiled histogram
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "ColorParams":
+    def from_dict(cls, d: dict[str, Any]) -> ColorParams:
+        """Build from a dict, ignoring unknown keys (and the internal ``reference``)."""
         return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__ and k != "reference"})
 
     def validate(self) -> None:
+        """Raise :class:`FFError` for values outside the colouring contract."""
         if self.color_mode not in COLOR_MODES:
-            raise ValueError("Режим окраски: cyclic, normalized, log или histogram")
-        if not (0.01 <= self.color_density <= 100):
-            raise ValueError("Плотность цвета должна быть в диапазоне 0.01–100")
-        if not (0.1 <= self.contrast <= 10):
-            raise ValueError("Контраст должен быть в диапазоне 0.1–10")
+            raise FFError("color_mode_invalid")
+        if not (DENSITY_RANGE[0] <= self.color_density <= DENSITY_RANGE[1]):
+            raise FFError("color_density_range", lo=DENSITY_RANGE[0], hi=DENSITY_RANGE[1])
+        if not (CONTRAST_RANGE[0] <= self.contrast <= CONTRAST_RANGE[1]):
+            raise FFError("contrast_range", lo=CONTRAST_RANGE[0], hi=CONTRAST_RANGE[1])
+        if not math.isfinite(self.color_offset):
+            raise FFError("param_not_finite", name="color_offset")
         if not HEX.match(self.interior_color or ""):
-            raise ValueError("Цвет внутренней области должен быть в формате #RRGGBB")
+            raise FFError("interior_color_invalid")
 
 
 def _lut_lookup(lut: np.ndarray, t: np.ndarray) -> np.ndarray:
@@ -72,7 +85,7 @@ def colorize(f: Field, cp: ColorParams) -> np.ndarray:
         mu = f.value[out].astype(np.float64)
         mi = max(f.max_iter, 1)
         if cp.color_mode == "cyclic":
-            t = mu * cp.color_density * 0.02
+            t = mu * cp.color_density * CYCLIC_SCALE
             wrap = True
         elif cp.color_mode == "normalized":
             t = mu / mi * cp.color_density
@@ -105,7 +118,7 @@ def colorize(f: Field, cp: ColorParams) -> np.ndarray:
 
     if f.kind == DENSITY:
         v = f.value.astype(np.float64)
-        vmax = float(f.meta.get("vmax") or v.max() or 1.0)
+        vmax = float(v.max() or 1.0)
         hit = f.inside
         t = np.clip(v[hit] / vmax, 0, 1) * cp.color_density
         img[hit] = _lut_lookup(lut, _shape_t(0.15 + 0.85 * t, cp, cp.color_density > 1))
@@ -117,10 +130,11 @@ def colorize(f: Field, cp: ColorParams) -> np.ndarray:
         img[ins] = _lut_lookup(lut, _shape_t(t, cp, True))
         return img
 
-    raise ValueError(f"Неизвестный тип поля: {f.kind}")
+    raise FFError("field_kind_unknown", kind=f.kind)
 
 
 def downsample(img: np.ndarray, factor: int) -> np.ndarray:
+    """Box-filter an (H·f, W·f, 3) supersampled image down to (H, W, 3)."""
     if factor <= 1:
         return img
     h, w, c = img.shape

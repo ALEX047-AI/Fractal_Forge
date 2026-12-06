@@ -5,30 +5,55 @@ mathematical result (escape iterations, convergence data, densities or masks).
 Colouring is a separate step (``backend.render``) so palette changes never
 alter the mathematics.
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
 import math
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 
 from ..config import LIMITS
-from . import geometric, perturb, registry
+from ..errors import FFError
+from ..formula import formula_field
+from . import geometric, jit, perturb, registry
 from .cancel import NEVER, CancelToken
-from . import jit
 from .escape import escape_field
 from .field import DENSITY, ESCAPE, LYAPUNOV, MASK, NEWTON, Field
-from .lyapunov import lyapunov_field
-from .newton import newton_field
+from .lyapunov import lyapunov_field, validate_sequence
+from .newton import DEGREE_RANGE, newton_field
 from .viewport import Viewport
 
+#: pixels per band; the cancel token is checked and progress reported between bands
+BAND_PIXELS = 65_536
+#: admissible degree of the Multibrot/Multi-Julia map (the registry exposes the same range)
+POWER_RANGE = (1.1, 16.0)
+#: families with a free degree; every other escape-time family is quadratic by definition
+FREE_DEGREE = ("multibrot", "multijulia")
+_FINITE_FIELDS = (
+    "center_x",
+    "center_y",
+    "span",
+    "rotation",
+    "escape_radius",
+    "power",
+    "c_re",
+    "c_im",
+    "phoenix_re",
+    "phoenix_im",
+    "relax_re",
+    "relax_im",
+)
 
 
 @dataclass
 class FractalParams:
+    """Every parameter that influences the mathematics of a 2D fractal (not its colouring)."""
+
     fractal: str = "mandelbrot"
     center_x: float = -0.6
     center_y: float = 0.0
@@ -54,11 +79,12 @@ class FractalParams:
     formula_params: dict[str, list[float]] = field(default_factory=dict)
     smooth: bool = True
     # exact decimal centre for deep zoom (perturbation); used when float64 cannot resolve the pixels
-    center_x_hp: Optional[str] = None
-    center_y_hp: Optional[str] = None
+    center_x_hp: str | None = None
+    center_y_hp: str | None = None
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "FractalParams":
+    def from_dict(cls, data: dict[str, Any]) -> FractalParams:
+        """Build from a dict, ignoring keys that are not parameters (colours, output size…)."""
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
         return cls(**known)
 
@@ -66,31 +92,38 @@ class FractalParams:
         return Viewport(self.center_x, self.center_y, self.span, width, height, self.rotation)
 
     def validate(self) -> None:
+        """Raise :class:`FFError` for parameters no family can compute (NaN/inf, ranges, hp pair)."""
         registry.get(self.fractal)
-        for name in ("center_x", "center_y", "span", "rotation", "escape_radius", "power",
-                     "c_re", "c_im", "phoenix_re", "phoenix_im", "relax_re", "relax_im"):
+        for name in _FINITE_FIELDS:
             if not math.isfinite(float(getattr(self, name))):
-                raise ValueError(f"Параметр {name} должен быть конечным числом")
+                raise FFError("param_not_finite", name=name)
         if not (1 <= self.max_iter <= LIMITS.max_iter):
-            raise ValueError(f"Число итераций должно быть от 1 до {LIMITS.max_iter}")
+            raise FFError("max_iter_range", max=LIMITS.max_iter)
         if self.span <= 0:
-            raise ValueError("Масштаб (span) должен быть положительным")
+            raise FFError("span_not_positive")
+        # Newton and Lyapunov do not use an escape radius
         if self.escape_radius < 2 and self.fractal not in ("newton", "lyapunov"):
-            raise ValueError("Радиус выхода должен быть не меньше 2")
-        if not (1.1 <= self.power <= 16):
-            raise ValueError("Степень p должна быть в диапазоне 1.1–16")
+            raise FFError("escape_radius_too_small")
+        if not (POWER_RANGE[0] <= self.power <= POWER_RANGE[1]):
+            raise FFError("power_range", lo=POWER_RANGE[0], hi=POWER_RANGE[1])
+        if not (DEGREE_RANGE[0] <= int(self.newton_degree) <= DEGREE_RANGE[1]):
+            raise FFError("newton_degree_range", lo=DEGREE_RANGE[0], hi=DEGREE_RANGE[1])
         if not (0 < self.points <= LIMITS.max_fern_points):
-            raise ValueError("Недопустимое число точек IFS")
+            raise FFError("ifs_points_range", min=1, max=LIMITS.max_fern_points)
         if (self.center_x_hp is None) != (self.center_y_hp is None):
-            raise ValueError("Координаты высокой точности задаются парой center_x_hp, center_y_hp")
+            raise FFError("hp_pair_required")
         if self.center_x_hp is not None:
             perturb.parse_hp(self.center_x_hp)
             perturb.parse_hp(str(self.center_y_hp))
 
     def deep(self, width: int) -> bool:
         """Use the perturbation path: hp centre given, family supported, float64 insufficient."""
-        return (self.center_x_hp is not None and self.center_y_hp is not None
-                and self.fractal in perturb.FAMILIES and not self.viewport(width, 2).precision_ok())
+        return (
+            self.center_x_hp is not None
+            and self.center_y_hp is not None
+            and self.fractal in perturb.FAMILIES
+            and not self.viewport(width, 2).precision_ok()
+        )
 
     def math_key(self, width: int, height: int) -> str:
         """Hash of everything that influences the mathematics (not colours)."""
@@ -100,11 +133,11 @@ class FractalParams:
 
 
 def _bands(vp: Viewport) -> list[tuple[int, int]]:
-    rows = max(1, min(vp.height, 65_536 // max(vp.width, 1)))
+    rows = max(1, min(vp.height, BAND_PIXELS // max(vp.width, 1)))
     return [(r, min(vp.height, r + rows)) for r in range(0, vp.height, rows)]
 
 
-def _banded(vp: Viewport, fn, token: CancelToken):
+def _banded(vp: Viewport, fn: Callable[[np.ndarray], tuple[np.ndarray, ...]], token: CancelToken) -> tuple:
     """Run ``fn(grid_rows)`` band by band (cancellation + progress between bands)."""
     results = []
     for r0, r1 in _bands(vp):
@@ -114,141 +147,191 @@ def _banded(vp: Viewport, fn, token: CancelToken):
     return tuple(np.concatenate([r[i] for r in results], axis=0) for i in range(len(results[0])))
 
 
-def compute_field(p: FractalParams, width: int, height: int, token: CancelToken = NEVER,
-                  use_fast: bool = True) -> Field:
-    """Compute the raw field. ``use_fast=False`` forces the NumPy reference path."""
+def compute_field(
+    p: FractalParams, width: int, height: int, token: CancelToken = NEVER, use_fast: bool = True
+) -> Field:
+    """Compute the raw field of ``p`` on a ``width`` × ``height`` raster.
+
+    ``use_fast=False`` forces the NumPy reference path (the Numba kernels are
+    otherwise used when available).  Raises :class:`FFError` for invalid
+    parameters and :class:`Cancelled` when ``token`` is cancelled or times out.
+    """
     p.validate()
     if token is NEVER:  # never mutate the shared sentinel
         token = CancelToken()
     vp = p.viewport(width, height)
     kind = registry.kind_of(p.fractal)
-    fam = p.fractal
-    meta: dict[str, Any] = {"fractal": fam, "precision_ok": vp.precision_ok(), "pixel_size": vp.pixel_size,
-                            "engine": "numba" if (jit.AVAILABLE and use_fast and kind in ("escape", "newton", "lyapunov")
-                                                  and fam != "formula") else "numpy"}
-
-    if fam == "formula":
-        from ..formula import formula_field
-
-        params = {k: complex(v[0], v[1] if len(v) > 1 else 0.0) for k, v in p.formula_params.items()}
-        info_box: dict[str, Any] = {}
-
-        def fn(g):
-            mu, ins, info = formula_field(p.formula, g, p.formula_mode, p.max_iter, p.escape_radius,
-                                          complex(p.c_re, p.c_im), params, p.smooth, token,
-                                          engine="auto" if use_fast else "numpy")
-            info_box.update(info)
-            return mu, ins
-
-        mu, inside = _banded(vp, fn, token)
-        meta["formula"] = info_box
-        meta["engine"] = info_box.get("engine", "numpy")
-        return Field(ESCAPE, mu.astype(np.float32), inside, p.max_iter, meta=meta)
-
+    use_jit = jit.AVAILABLE and use_fast
+    meta: dict[str, Any] = {
+        "fractal": p.fractal,
+        "precision_ok": vp.precision_ok(),
+        "pixel_size": vp.pixel_size,
+        "engine": "numba" if (use_jit and kind in ("escape", "newton", "lyapunov")) else "numpy",
+    }
+    if p.fractal == "formula":
+        return _formula(p, vp, token, use_fast, meta)
     if kind == "escape" and p.deep(width):
-        if p.span < perturb.MIN_SPAN:
-            raise ValueError(f"Глубина масштабирования ограничена шириной области {perturb.MIN_SPAN:g}")
-        cx_hp = perturb.parse_hp(str(p.center_x_hp))
-        cy_hp = perturb.parse_hp(str(p.center_y_hp))
-        cpar = complex(p.c_re, p.c_im)
-        ref = perturb.compute_reference(fam, cx_hp, cy_hp, p.max_iter, p.escape_radius, cpar, p.span, width, token)
-        totals: dict[str, int] = {"glitches_detected": 0, "rebased_pixels": 0, "rebases": 0}
-        info_box = {}
-        use_jit = jit.AVAILABLE and use_fast
-
-        mus, insides = [], []
-        for r0, r1 in _bands(vp):
-            token.check()
-            du, dv = vp.offsets(r0, r1)
-            mu, ins, info = perturb.perturbation_field(fam, cx_hp, cy_hp, du, dv, p.max_iter, p.escape_radius,
-                                                       p.smooth, cpar, p.span, width, token, use_jit, True, ref)
-            for k in totals:
-                totals[k] += info[k]
-            info_box = info
-            mus.append(mu)
-            insides.append(ins)
-            token.progress(r1 / vp.height)
-        meta.update(engine="perturbation" + ("+numba" if use_jit else "+numpy"), precision_ok=True,
-                    perturbation={**info_box, **totals})
-        return Field(ESCAPE, np.concatenate(mus).astype(np.float32), np.concatenate(insides), p.max_iter, meta=meta)
-
+        return _deep_escape(p, vp, token, use_jit, meta)
     if kind == "escape":
-        # only the multi-* families have a free degree; all others are quadratic by definition
-        power = float(p.power) if fam in ("multibrot", "multijulia") else 2.0
-        use_jit = jit.AVAILABLE and use_fast
-
-        def fn(g):
-            if use_jit:
-                return jit.escape_jit(fam, g, p.max_iter, p.escape_radius, power, complex(p.c_re, p.c_im),
-                                      complex(p.phoenix_re, p.phoenix_im), p.smooth)
-            return escape_field(fam, g, p.max_iter, p.escape_radius, power, complex(p.c_re, p.c_im),
-                                complex(p.phoenix_re, p.phoenix_im), p.smooth, token)
-
-        mu, inside = _banded(vp, fn, token)
-        return Field(ESCAPE, mu.astype(np.float32), inside, p.max_iter, meta=meta)
-
+        return _escape(p, vp, token, use_jit, meta)
     if kind == "newton":
-        if not (2 <= int(p.newton_degree) <= 12):
-            raise ValueError("Степень многочлена Ньютона должна быть от 2 до 12")
-
-        def fn(g):
-            if jit.AVAILABLE and use_fast:
-                return jit.newton_jit(g, int(p.newton_degree), p.max_iter, complex(p.relax_re, p.relax_im))
-            return newton_field(g, int(p.newton_degree), p.max_iter, complex(p.relax_re, p.relax_im), token=token)
-
-        it, root, nc = _banded(vp, fn, token)
-        meta["roots"] = int(p.newton_degree)
-        return Field(NEWTON, it.astype(np.float32), nc, p.max_iter, extra=root, meta=meta)
-
+        return _newton(p, vp, token, use_jit, meta)
     if kind == "lyapunov":
-        def fn(g):
-            if jit.AVAILABLE and use_fast:
-                lyapunov_field(g[:1, :1].real, g[:1, :1].imag, p.lyapunov_seq, 1)  # validates the sequence
-                return (jit.lyapunov_jit(g.real, g.imag, p.lyapunov_seq, p.max_iter),)
-            return (lyapunov_field(g.real, g.imag, p.lyapunov_seq, p.max_iter, token=token),)
-
-        (lam,) = _banded(vp, fn, token)
-        inside = ~(lam < 0)
-        return Field(LYAPUNOV, lam.astype(np.float32), inside, p.max_iter, meta=meta)
-
+        return _lyapunov(p, vp, token, use_jit, meta)
     if kind == "mask":
-        if fam == "sierpinski":
-            m = geometric.sierpinski_mask(vp, p.depth)
-        elif fam == "carpet":
-            m = geometric.carpet_mask(vp, p.depth)
-        elif fam == "cantor":
-            m = geometric.cantor_dust_mask(vp, p.depth)
-        elif fam == "koch":
-            pts = geometric.koch_points(p.depth)
-            m = geometric.fill_polygon(vp, pts) if p.fill else geometric.rasterize_polyline(vp, pts, token)
-            if p.fill:
-                m |= geometric.rasterize_polyline(vp, pts, token)
-        elif fam == "dragon":
-            m = geometric.rasterize_polyline(vp, geometric.dragon_points(p.depth), token)
-        else:  # pragma: no cover - registry guarantees the family
-            raise ValueError(fam)
-        # colour coordinate from absolute position (consistent across tiles and zoom levels)
-        _, y = vp.grid()
-        home = registry.get(fam)["view"]
-        grad = np.clip((y - (home["center_y"] - home["span"] / 2)) / home["span"], 0.0, 1.0)
-        return Field(MASK, grad.astype(np.float32), m, 0, meta=meta)
-
-    if kind == "density":
-        hist = geometric.ifs_histogram(vp, points=int(p.points), seed=int(p.seed), token=token)
-        val = np.log1p(hist.astype(np.float64))
-        meta["points"] = int(p.points)
-        return Field(DENSITY, val.astype(np.float32), hist > 0, 0, meta=meta)
-
-    raise ValueError(f"Неподдерживаемый тип: {fam}")  # pragma: no cover
+        return _mask(p, vp, token, meta)
+    return _density(p, vp, token, meta)
 
 
-def legacy_dict(d: dict[str, Any]) -> dict[str, Any]:
-    """Map MVP field names (``model``, ``c_real``…) to the current names."""
-    out = dict(d)
-    if "model" in out and "fractal" not in out:
-        out["fractal"] = out.pop("model")
-    if "c_real" in out:
-        out["c_re"] = out.pop("c_real")
-    if "c_imag" in out:
-        out["c_im"] = out.pop("c_imag")
-    return out
+def _formula(p: FractalParams, vp: Viewport, token: CancelToken, use_fast: bool, meta: dict[str, Any]) -> Field:
+    params = {k: complex(v[0], v[1] if len(v) > 1 else 0.0) for k, v in p.formula_params.items()}
+    info_box: dict[str, Any] = {}
+
+    def fn(g: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        mu, ins, info = formula_field(
+            p.formula,
+            g,
+            p.formula_mode,
+            p.max_iter,
+            p.escape_radius,
+            c_param=complex(p.c_re, p.c_im),
+            params=params,
+            smooth=p.smooth,
+            token=token,
+            engine="auto" if use_fast else "numpy",
+        )
+        info_box.update(info)
+        return mu, ins
+
+    mu, inside = _banded(vp, fn, token)
+    meta["formula"] = info_box
+    meta["engine"] = info_box.get("engine", "numpy")
+    return Field(ESCAPE, mu.astype(np.float32), inside, p.max_iter, meta=meta)
+
+
+def _deep_escape(p: FractalParams, vp: Viewport, token: CancelToken, use_jit: bool, meta: dict[str, Any]) -> Field:
+    """Perturbation path: one exact reference orbit, float64 deltas per band."""
+    if p.span < perturb.MIN_SPAN:
+        raise FFError("deep_zoom_limit", min_span=perturb.MIN_SPAN)
+    cx_hp = perturb.parse_hp(str(p.center_x_hp))
+    cy_hp = perturb.parse_hp(str(p.center_y_hp))
+    cpar = complex(p.c_re, p.c_im)
+    ref = perturb.compute_reference(
+        p.fractal, cx_hp, cy_hp, p.max_iter, p.escape_radius, c_param=cpar, span=p.span, width=vp.width, token=token
+    )
+    totals: dict[str, int] = {"glitches_detected": 0, "rebased_pixels": 0, "rebases": 0}
+    info: dict[str, Any] = {}
+    mus, insides = [], []
+    for r0, r1 in _bands(vp):
+        token.check()
+        du, dv = vp.offsets(r0, r1)
+        mu, ins, info = perturb.perturbation_field(
+            p.fractal,
+            du,
+            dv,
+            p.max_iter,
+            p.escape_radius,
+            smooth=p.smooth,
+            token=token,
+            use_fast=use_jit,
+            reference=ref,
+        )
+        for k in totals:
+            totals[k] += info[k]
+        mus.append(mu)
+        insides.append(ins)
+        token.progress(r1 / vp.height)
+    meta.update(
+        engine="perturbation" + ("+numba" if use_jit else "+numpy"),
+        precision_ok=True,
+        perturbation={**info, **totals},
+    )
+    return Field(ESCAPE, np.concatenate(mus).astype(np.float32), np.concatenate(insides), p.max_iter, meta=meta)
+
+
+def _escape(p: FractalParams, vp: Viewport, token: CancelToken, use_jit: bool, meta: dict[str, Any]) -> Field:
+    power = float(p.power) if p.fractal in FREE_DEGREE else 2.0
+    c_param = complex(p.c_re, p.c_im)
+    phoenix_p = complex(p.phoenix_re, p.phoenix_im)
+
+    def fn(g: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        if use_jit:
+            return jit.escape_jit(
+                p.fractal,
+                g,
+                p.max_iter,
+                p.escape_radius,
+                power=power,
+                c_param=c_param,
+                phoenix_p=phoenix_p,
+                smooth=p.smooth,
+            )
+        return escape_field(
+            p.fractal,
+            g,
+            p.max_iter,
+            p.escape_radius,
+            power=power,
+            c_param=c_param,
+            phoenix_p=phoenix_p,
+            smooth=p.smooth,
+            token=token,
+        )
+
+    mu, inside = _banded(vp, fn, token)
+    return Field(ESCAPE, mu.astype(np.float32), inside, p.max_iter, meta=meta)
+
+
+def _newton(p: FractalParams, vp: Viewport, token: CancelToken, use_jit: bool, meta: dict[str, Any]) -> Field:
+    degree = int(p.newton_degree)
+    relax = complex(p.relax_re, p.relax_im)
+
+    def fn(g: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        if use_jit:
+            return jit.newton_jit(g, degree, p.max_iter, relax)
+        return newton_field(g, degree, p.max_iter, relax, token=token)
+
+    it, root, not_converged = _banded(vp, fn, token)
+    meta["roots"] = degree
+    return Field(NEWTON, it.astype(np.float32), not_converged, p.max_iter, extra=root, meta=meta)
+
+
+def _lyapunov(p: FractalParams, vp: Viewport, token: CancelToken, use_jit: bool, meta: dict[str, Any]) -> Field:
+    validate_sequence(p.lyapunov_seq)
+
+    def fn(g: np.ndarray) -> tuple[np.ndarray]:
+        if use_jit:
+            return (jit.lyapunov_jit(g.real, g.imag, p.lyapunov_seq, p.max_iter),)
+        return (lyapunov_field(g.real, g.imag, p.lyapunov_seq, p.max_iter, token=token),)
+
+    (lam,) = _banded(vp, fn, token)
+    inside = ~(lam < 0)  # chaotic or undefined (NaN) exponent
+    return Field(LYAPUNOV, lam.astype(np.float32), inside, p.max_iter, meta=meta)
+
+
+def _mask(p: FractalParams, vp: Viewport, token: CancelToken, meta: dict[str, Any]) -> Field:
+    fam = p.fractal
+    if fam == "sierpinski":
+        m = geometric.sierpinski_mask(vp, p.depth)
+    elif fam == "carpet":
+        m = geometric.carpet_mask(vp, p.depth)
+    elif fam == "cantor":
+        m = geometric.cantor_dust_mask(vp, p.depth)
+    elif fam == "koch":
+        pts = geometric.koch_points(p.depth)
+        m = geometric.rasterize_polyline(vp, pts, token)
+        if p.fill:
+            m |= geometric.fill_polygon(vp, pts)
+    else:
+        m = geometric.rasterize_polyline(vp, geometric.dragon_points(p.depth), token)
+    # colour coordinate from the absolute position (consistent across tiles and zoom levels)
+    _, y = vp.grid()
+    home = registry.get(fam)["view"]
+    grad = np.clip((y - (home["center_y"] - home["span"] / 2)) / home["span"], 0.0, 1.0)
+    return Field(MASK, grad.astype(np.float32), m, 0, meta=meta)
+
+
+def _density(p: FractalParams, vp: Viewport, token: CancelToken, meta: dict[str, Any]) -> Field:
+    hist = geometric.ifs_histogram(vp, points=int(p.points), seed=int(p.seed), token=token)
+    meta["points"] = int(p.points)
+    return Field(DENSITY, np.log1p(hist.astype(np.float64)).astype(np.float32), hist > 0, 0, meta=meta)

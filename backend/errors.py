@@ -10,6 +10,7 @@ the UI never has to parse free text.
 also used as a library, and callers that already catch ``ValueError`` keep
 working.
 """
+
 from __future__ import annotations
 
 from typing import Any

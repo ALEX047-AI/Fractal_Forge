@@ -5,6 +5,7 @@
 with ``pkgutil`` finds nothing inside a PyInstaller archive, which silently
 dropped these routes from the packaged build.
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter

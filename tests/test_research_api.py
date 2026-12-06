@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -16,11 +17,8 @@ def test_box_counting_square():
 
 
 def test_box_counting_empty_rejected():
-    try:
+    with pytest.raises(ValueError):
         box_counting(np.zeros((32, 32), dtype=bool))
-        assert False, "Ожидалась ошибка"
-    except ValueError:
-        pass
 
 
 def test_api_health():

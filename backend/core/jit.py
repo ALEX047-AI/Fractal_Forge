@@ -8,12 +8,17 @@ both paths and compare them.
 Cancellation: kernels are called on bands of rows; the token is checked between
 bands, so a cancelled request stops within one band.
 """
+
 from __future__ import annotations
 
 import math
 import os
 
 import numpy as np
+
+from .escape import MAX_UNROLLED_POWER
+from .lyapunov import LOG_FLOOR, WARMUP
+from .newton import ROOT_MATCH, TOLERANCE
 
 AVAILABLE = False
 REASON = "disabled"
@@ -28,10 +33,19 @@ if os.environ.get("FF_DISABLE_JIT", "") not in ("1", "true", "yes"):
     except Exception as exc:  # pragma: no cover - depends on environment
         REASON = f"numba unavailable: {exc}"
 
-FAMILY_CODE = {"mandelbrot": 0, "julia": 1, "burningship": 2, "multibrot": 3, "multijulia": 4,
-               "tricorn": 5, "phoenix": 6}
+#: family -> integer code of the escape kernel (codes 1, 4, 6 start the orbit at the pixel)
+FAMILY_CODE = {
+    "mandelbrot": 0,
+    "julia": 1,
+    "burningship": 2,
+    "multibrot": 3,
+    "multijulia": 4,
+    "tricorn": 5,
+    "phoenix": 6,
+}
 
 if AVAILABLE:
+
     @njit(cache=False, fastmath=False)
     def _cpow(x, y, p, ip):
         if ip > 0:
@@ -41,17 +55,17 @@ if AVAILABLE:
             return zr, zi
         r = math.sqrt(x * x + y * y)
         th = math.atan2(y, x) * p
-        rp = r ** p
+        rp = r**p
         return rp * math.cos(th), rp * math.sin(th)
 
     @njit(parallel=True, cache=False, fastmath=False)
-    def _escape_kernel(gx, gy, code, power, ip, cre, cim, pre, pim, max_iter, r2, log_r, log_p, smooth):
+    def _escape_kernel(gx, gy, code, power, ip, cre, cim, pre, pim, max_iter, r2, log_r, log_p, smooth):  # noqa: PLR0917 - numba kernel
         n = gx.size
         mu = np.empty(n, dtype=np.float64)
         for k in prange(n):
             px = gx[k]
             py = gy[k]
-            if code == 1 or code == 4 or code == 6:
+            if code in (1, 4, 6):  # Julia-like: z0 = pixel, c fixed
                 zx, zy, cx, cy = px, py, cre, cim
             else:
                 zx, zy, cx, cy = 0.0, 0.0, px, py
@@ -98,7 +112,7 @@ if AVAILABLE:
         return mu
 
     @njit(parallel=True, cache=False, fastmath=False)
-    def _newton_kernel(gx, gy, degree, max_iter, ar, ai, tol2):
+    def _newton_kernel(gx, gy, degree, max_iter, ar, ai, tol2):  # noqa: PLR0917 - numba kernel
         n = gx.size
         it = np.full(n, np.nan)
         root = np.full(n, -1, dtype=np.int16)
@@ -137,7 +151,7 @@ if AVAILABLE:
                         if d < bd:
                             bd = d
                             best = r
-                    if bd < 1e-3:
+                    if bd < ROOT_MATCH:
                         frac = math.log(max(s2, 1e-300)) / math.log(tol2)
                         frac = min(max(frac, 0.0), 1.0)
                         it[k] = i - frac
@@ -159,51 +173,89 @@ if AVAILABLE:
                 r = a if seq[m % L] == 0 else b
                 if m >= warmup:
                     v = abs(r * (1.0 - 2.0 * x))
-                    total += math.log(v if v > 1e-300 else 1e-300)
+                    total += math.log(v if v > LOG_FLOOR else LOG_FLOOR)
                 x = r * x * (1.0 - x)
             lam = total / iterations
             out[k] = lam if math.isfinite(lam) else np.nan
         return out
 
 
-def escape_jit(family: str, grid: np.ndarray, max_iter: int, escape_radius: float, power: float,
-               c_param: complex, phoenix_p: complex, smooth: bool) -> tuple[np.ndarray, np.ndarray]:
+def escape_jit(
+    family: str,
+    grid: np.ndarray,
+    max_iter: int,
+    escape_radius: float,
+    *,
+    power: float,
+    c_param: complex,
+    phoenix_p: complex,
+    smooth: bool,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Numba counterpart of ``escape.escape_field`` (same arguments, same ``(mu, inside)``)."""
     code = FAMILY_CODE[family]
     if family in ("mandelbrot", "julia") and power != 2:
         code = 3 if family == "mandelbrot" else 4
-    deg = 2.0 if code in (0, 1, 2, 5, 6) else float(power)
-    p_eff = 2.0 if code in (0, 1, 2, 5, 6) else float(power)
-    ip = int(p_eff) if float(p_eff).is_integer() and 1 <= p_eff <= 16 else 0
+    degree = float(power) if code in (3, 4) else 2.0
+    ip = int(degree) if degree.is_integer() and 1 <= degree <= MAX_UNROLLED_POWER else 0
     flat = grid.ravel()
-    mu = _escape_kernel(np.ascontiguousarray(flat.real), np.ascontiguousarray(flat.imag), code, p_eff, ip,
-                        float(c_param.real), float(c_param.imag), float(phoenix_p.real), float(phoenix_p.imag),
-                        int(max_iter), float(escape_radius) ** 2, math.log(escape_radius), math.log(deg), bool(smooth))
+    mu = _escape_kernel(
+        np.ascontiguousarray(flat.real),
+        np.ascontiguousarray(flat.imag),
+        code,
+        degree,
+        ip,
+        float(c_param.real),
+        float(c_param.imag),
+        float(phoenix_p.real),
+        float(phoenix_p.imag),
+        int(max_iter),
+        float(escape_radius) ** 2,
+        math.log(escape_radius),
+        math.log(degree),
+        bool(smooth),
+    )
     mu = mu.reshape(grid.shape)
     return mu, np.isnan(mu)
 
 
-def newton_jit(grid: np.ndarray, degree: int, max_iter: int, relaxation: complex, tol: float = 1e-9):
+def newton_jit(
+    grid: np.ndarray, degree: int, max_iter: int, relaxation: complex, tol: float = TOLERANCE
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Numba counterpart of ``newton.newton_field``: ``(smooth_iterations, root_index, not_converged)``."""
     flat = grid.ravel()
-    it, root = _newton_kernel(np.ascontiguousarray(flat.real), np.ascontiguousarray(flat.imag), int(degree),
-                              int(max_iter), float(relaxation.real), float(relaxation.imag), tol * tol)
+    it, root = _newton_kernel(
+        np.ascontiguousarray(flat.real),
+        np.ascontiguousarray(flat.imag),
+        int(degree),
+        int(max_iter),
+        float(relaxation.real),
+        float(relaxation.imag),
+        tol * tol,
+    )
     return it.reshape(grid.shape), root.reshape(grid.shape), (root < 0).reshape(grid.shape)
 
 
-def lyapunov_jit(a: np.ndarray, b: np.ndarray, sequence: str, iterations: int, warmup: int = 50) -> np.ndarray:
+def lyapunov_jit(a: np.ndarray, b: np.ndarray, sequence: str, iterations: int, warmup: int = WARMUP) -> np.ndarray:
+    """Numba counterpart of ``lyapunov.lyapunov_field`` (the sequence must already be validated)."""
     seq = np.array([0 if ch == "A" else 1 for ch in sequence.upper()], dtype=np.int8)
-    out = _lyapunov_kernel(np.ascontiguousarray(a.ravel(), dtype=np.float64),
-                           np.ascontiguousarray(b.ravel(), dtype=np.float64), seq, int(iterations), int(warmup))
+    out = _lyapunov_kernel(
+        np.ascontiguousarray(a.ravel(), dtype=np.float64),
+        np.ascontiguousarray(b.ravel(), dtype=np.float64),
+        seq,
+        int(iterations),
+        int(warmup),
+    )
     return out.reshape(a.shape)
 
 
 def warmup() -> None:
-    """Compile kernels once (≈ several seconds on first start)."""
+    """Compile every kernel specialisation once (several seconds on the first start)."""
     if not AVAILABLE:
         return
     g = (np.linspace(-2, 1, 16) + 1j * np.linspace(-1, 1, 16)).reshape(4, 4)
     for fam in FAMILY_CODE:
-        escape_jit(fam, g, 8, 4.0, 2.0, 0j, 0j, True)
-    escape_jit("multibrot", g, 8, 4.0, 2.5, 0j, 0j, True)
-    escape_jit("multibrot", g, 8, 4.0, 3.0, 0j, 0j, True)
+        escape_jit(fam, g, 8, 4.0, power=2.0, c_param=0j, phoenix_p=0j, smooth=True)
+    for power in (2.5, 3.0):  # non-integer and integer power branches of _cpow
+        escape_jit("multibrot", g, 8, 4.0, power=power, c_param=0j, phoenix_p=0j, smooth=True)
     newton_jit(g, 3, 8, 1 + 0j)
     lyapunov_jit(g.real + 3, g.imag + 3, "AB", 8, 2)

@@ -1,4 +1,5 @@
 """Local API protection: host check, origin check and the desktop session token."""
+
 from __future__ import annotations
 
 import pytest
@@ -23,8 +24,7 @@ def test_foreign_host_is_rejected(local):
 def test_cross_origin_request_is_rejected(local):
     r = local.post("/api/formula/validate", json={"formula": "z^2+c"}, headers={"Origin": "https://evil.example"})
     assert r.status_code == 403
-    same = local.post("/api/formula/validate", json={"formula": "z^2+c"},
-                      headers={"Origin": "http://127.0.0.1:8000"})
+    same = local.post("/api/formula/validate", json={"formula": "z^2+c"}, headers={"Origin": "http://127.0.0.1:8000"})
     assert same.status_code != 403
     assert "access-control-allow-origin" not in {k.lower() for k in same.headers}
 

@@ -3,6 +3,7 @@
 The catalogue is split by area so that independent modules can add codes
 without touching each other's files; codes must be unique across all parts.
 """
+
 from __future__ import annotations
 
 from .common import MESSAGES as _COMMON
