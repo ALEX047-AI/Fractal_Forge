@@ -1,0 +1,14 @@
+post_install() {
+  # Chromium's setuid sandbox helper must be owned by root with the setuid bit.
+  chmod 4755 /opt/FractalForge/chrome-sandbox 2>/dev/null || true
+  gtk-update-icon-cache -q -t -f usr/share/icons/hicolor 2>/dev/null || true
+  update-desktop-database -q 2>/dev/null || true
+}
+
+post_upgrade() {
+  post_install
+}
+
+post_remove() {
+  update-desktop-database -q 2>/dev/null || true
+}
