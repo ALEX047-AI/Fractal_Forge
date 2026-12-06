@@ -3,6 +3,8 @@ name: Build Windows
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: ["release/**", "feature/windows-packaging"]
 
 permissions:
   contents: read

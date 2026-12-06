@@ -3,6 +3,8 @@ name: Build Linux
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: ["release/**", "feature/linux-packaging"]
 
 permissions:
   contents: read
