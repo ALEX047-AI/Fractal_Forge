@@ -7,9 +7,23 @@ import type { ColorParams, FractalId, FractalParams } from '../../api/types';
 export type ComputeMode = 'auto' | 'cpu' | 'gpu';
 export const COMPUTE_MODES: ComputeMode[] = ['auto', 'cpu', 'gpu'];
 
-export const GPU_FAMILIES: FractalId[] = ['mandelbrot', 'julia', 'burningship', 'multibrot', 'multijulia', 'tricorn', 'phoenix'];
+export const GPU_FAMILIES: FractalId[] = [
+  'mandelbrot',
+  'julia',
+  'burningship',
+  'multibrot',
+  'multijulia',
+  'tricorn',
+  'phoenix'
+];
 export const FAMILY_CODE: Record<string, number> = {
-  mandelbrot: 0, julia: 1, burningship: 2, multibrot: 3, multijulia: 4, tricorn: 5, phoenix: 6
+  mandelbrot: 0,
+  julia: 1,
+  burningship: 2,
+  multibrot: 3,
+  multijulia: 4,
+  tricorn: 5,
+  phoenix: 6
 };
 
 /**
@@ -47,7 +61,13 @@ export function isDeep(p: Partial<Pick<FractalParams, 'center_x_hp' | 'center_y_
 }
 
 /** Which engine renders this view. */
-export function chooseEngine(mode: ComputeMode, p: FractalParams, c: ColorParams, width: number, caps: GpuCaps): EngineChoice {
+export function chooseEngine(
+  mode: ComputeMode,
+  p: FractalParams,
+  c: ColorParams,
+  width: number,
+  caps: GpuCaps
+): EngineChoice {
   if (mode === 'cpu') return { engine: 'cpu', reason: 'mode' };
   if (!GPU_FAMILIES.includes(p.fractal)) return { engine: 'cpu', reason: 'family' };
   if (c.color_mode === 'histogram') return { engine: 'cpu', reason: 'histogram' };
@@ -78,8 +98,15 @@ export function effectivePower(p: Pick<FractalParams, 'fractal' | 'power'>): { p
   return { power, ipow };
 }
 
-export function buildUniforms(p: FractalParams, c: ColorParams, width: number, height: number, supersample: number,
-  lutSize: number, out: 0 | 1 = 0): Uniforms2D {
+export function buildUniforms(
+  p: FractalParams,
+  c: ColorParams,
+  width: number,
+  height: number,
+  supersample: number,
+  lutSize: number,
+  out: 0 | 1 = 0
+): Uniforms2D {
   const ss = Math.max(1, Math.min(3, Math.round(supersample)));
   const { power, ipow } = effectivePower(p);
   const a = ((p.rotation || 0) * Math.PI) / 180;

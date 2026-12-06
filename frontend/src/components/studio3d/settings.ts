@@ -149,15 +149,55 @@ export interface Preset3D {
 
 /** Presets change the object and camera; lighting and colour stay as the user set them. */
 export const PRESETS_3D: Preset3D[] = [
-  { id: 'classic8', labelKey: 's3d.preset.classic8', patch: { shape: 'mandelbulb', power: 8, iterations: 10, bailout: 2, yaw: 30, pitch: 20, distance: 3, fov: 45 } },
-  { id: 'p4', labelKey: 's3d.preset.p4', patch: { shape: 'mandelbulb', power: 4, iterations: 10, bailout: 2, yaw: 40, pitch: 25, distance: 3.2, fov: 45 } },
-  { id: 'p2', labelKey: 's3d.preset.p2', patch: { shape: 'mandelbulb', power: 2, iterations: 14, bailout: 2, yaw: 90, pitch: 15, distance: 3.6, fov: 45 } },
-  { id: 'p12', labelKey: 's3d.preset.p12', patch: { shape: 'mandelbulb', power: 12, iterations: 8, bailout: 2, yaw: 20, pitch: 35, distance: 2.8, fov: 45 } },
-  { id: 'closeup', labelKey: 's3d.preset.closeup', patch: { shape: 'mandelbulb', power: 8, iterations: 12, bailout: 2, yaw: 12, pitch: 8, distance: 1.55, fov: 40, maxSteps: 240 } },
-  { id: 'menger4', labelKey: 's3d.preset.menger4', patch: { shape: 'menger', mengerLevel: 4, yaw: 35, pitch: 28, distance: 3.6, fov: 45 } },
-  { id: 'mengerInside', labelKey: 's3d.preset.mengerClose', patch: { shape: 'menger', mengerLevel: 5, yaw: 45, pitch: 35.26, distance: 2.1, fov: 50, maxSteps: 240 } }
+  {
+    id: 'classic8',
+    labelKey: 's3d.preset.classic8',
+    patch: { shape: 'mandelbulb', power: 8, iterations: 10, bailout: 2, yaw: 30, pitch: 20, distance: 3, fov: 45 }
+  },
+  {
+    id: 'p4',
+    labelKey: 's3d.preset.p4',
+    patch: { shape: 'mandelbulb', power: 4, iterations: 10, bailout: 2, yaw: 40, pitch: 25, distance: 3.2, fov: 45 }
+  },
+  {
+    id: 'p2',
+    labelKey: 's3d.preset.p2',
+    patch: { shape: 'mandelbulb', power: 2, iterations: 14, bailout: 2, yaw: 90, pitch: 15, distance: 3.6, fov: 45 }
+  },
+  {
+    id: 'p12',
+    labelKey: 's3d.preset.p12',
+    patch: { shape: 'mandelbulb', power: 12, iterations: 8, bailout: 2, yaw: 20, pitch: 35, distance: 2.8, fov: 45 }
+  },
+  {
+    id: 'closeup',
+    labelKey: 's3d.preset.closeup',
+    patch: {
+      shape: 'mandelbulb',
+      power: 8,
+      iterations: 12,
+      bailout: 2,
+      yaw: 12,
+      pitch: 8,
+      distance: 1.55,
+      fov: 40,
+      maxSteps: 240
+    }
+  },
+  {
+    id: 'menger4',
+    labelKey: 's3d.preset.menger4',
+    patch: { shape: 'menger', mengerLevel: 4, yaw: 35, pitch: 28, distance: 3.6, fov: 45 }
+  },
+  {
+    id: 'mengerInside',
+    labelKey: 's3d.preset.mengerClose',
+    patch: { shape: 'menger', mengerLevel: 5, yaw: 45, pitch: 35.26, distance: 2.1, fov: 50, maxSteps: 240 }
+  }
 ];
 
 export function defaultCameraFor(shape: Shape3D): Pick<Studio3DSettings, 'yaw' | 'pitch' | 'distance' | 'fov'> {
-  return shape === 'menger' ? { yaw: 35, pitch: 28, distance: 3.6, fov: 45 } : { yaw: 30, pitch: 20, distance: 3, fov: 45 };
+  return shape === 'menger'
+    ? { yaw: 35, pitch: 28, distance: 3.6, fov: 45 }
+    : { yaw: 30, pitch: 20, distance: 3, fov: 45 };
 }

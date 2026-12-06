@@ -18,7 +18,11 @@ export const clamp01 = (x: number): number => (Number.isFinite(x) ? Math.min(1, 
 export const roundPos = (x: number): number => Math.round(clamp01(x) * 1000) / 1000;
 
 /** Colour of the gradient at t (0..1), same rules as the server LUT. */
-export function sampleGradient(stops: Stop[], t: number, interpolation: Interpolation = 'linear'): [number, number, number] {
+export function sampleGradient(
+  stops: Stop[],
+  t: number,
+  interpolation: Interpolation = 'linear'
+): [number, number, number] {
   const s = sortStops(stops);
   if (!s.length) return [0, 0, 0];
   const x = clamp01(t);
@@ -52,7 +56,11 @@ export function gradientCss(stops: Stop[], interpolation: Interpolation = 'linea
 }
 
 /** Insert a stop at `pos` with the colour currently shown there. Returns null at the 64-stop limit. */
-export function addStop(stops: Stop[], pos: number, interpolation: Interpolation = 'linear'): { stops: Stop[]; index: number } | null {
+export function addStop(
+  stops: Stop[],
+  pos: number,
+  interpolation: Interpolation = 'linear'
+): { stops: Stop[]; index: number } | null {
   if (stops.length >= MAX_STOPS) return null;
   const p = roundPos(pos);
   const stop: Stop = { pos: p, color: rgbToHex(sampleGradient(stops, p, interpolation)) };
@@ -83,7 +91,13 @@ export function removeStop(stops: Stop[], index: number): { stops: Stop[]; index
 export function sortWithIndex(stops: Stop[], index: number): { stops: Stop[]; index: number } {
   const tagged = stops.map((s, i) => ({ s, i }));
   tagged.sort((a, b) => a.s.pos - b.s.pos || a.i - b.i);
-  return { stops: tagged.map((x) => x.s), index: Math.max(0, tagged.findIndex((x) => x.i === index)) };
+  return {
+    stops: tagged.map((x) => x.s),
+    index: Math.max(
+      0,
+      tagged.findIndex((x) => x.i === index)
+    )
+  };
 }
 
 /** Equal spacing in the current order (0 … 1). */
@@ -96,7 +110,11 @@ export function distributeEvenly(stops: Stop[]): Stop[] {
 /** Accept "#abc", "abc", "#aabbcc", "AABBCC"; return canonical "#aabbcc" or null. */
 export function normalizeHex(input: string): string | null {
   const h = input.trim().replace(/^#/, '');
-  if (/^[0-9a-fA-F]{3}$/.test(h)) return `#${h.split('').map((c) => c + c).join('')}`.toLowerCase();
+  if (/^[0-9a-fA-F]{3}$/.test(h))
+    return `#${h
+      .split('')
+      .map((c) => c + c)
+      .join('')}`.toLowerCase();
   if (/^[0-9a-fA-F]{6}$/.test(h)) return `#${h}`.toLowerCase();
   return null;
 }
@@ -133,14 +151,16 @@ export function parsePaletteJson(text: string): ParseResult {
   } catch {
     return { ok: false, errors: [{ key: 'pstu.err.json' }] };
   }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, errors: [{ key: 'pstu.err.notObject' }] };
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    return { ok: false, errors: [{ key: 'pstu.err.notObject' }] };
   const obj = data as Record<string, unknown>;
   const errors: ParseIssue[] = [];
 
   let name: string | undefined;
   if (obj.name !== undefined) {
     if (typeof obj.name === 'string') name = obj.name.trim();
-    else if (Array.isArray(obj.name) && obj.name.every((x) => typeof x === 'string') && obj.name.length > 0) name = String(obj.name[0]).trim();
+    else if (Array.isArray(obj.name) && obj.name.every((x) => typeof x === 'string') && obj.name.length > 0)
+      name = obj.name[0].trim();
     else errors.push({ key: 'pstu.err.name' });
     if (name !== undefined && name.length > 80) errors.push({ key: 'pstu.err.nameLong' });
   }
@@ -150,7 +170,7 @@ export function parsePaletteJson(text: string): ParseResult {
     if (typeof obj.interpolation === 'string' && (INTERPOLATIONS as string[]).includes(obj.interpolation)) {
       interpolation = obj.interpolation as Interpolation;
     } else {
-      errors.push({ key: 'pstu.err.interp', vars: { value: String(obj.interpolation) } });
+      errors.push({ key: 'pstu.err.interp', vars: { value: JSON.stringify(obj.interpolation) } });
     }
   }
 
@@ -187,7 +207,14 @@ export function parsePaletteJson(text: string): ParseResult {
 
 export function paletteToJson(name: string, stops: Stop[], interpolation: Interpolation): string {
   return JSON.stringify(
-    { app: 'FractalForge', kind: 'palette', version: 1, name, interpolation, stops: sortStops(stops).map((s) => ({ pos: s.pos, color: s.color })) },
+    {
+      app: 'FractalForge',
+      kind: 'palette',
+      version: 1,
+      name,
+      interpolation,
+      stops: sortStops(stops).map((s) => ({ pos: s.pos, color: s.color }))
+    },
     null,
     2
   );
@@ -195,6 +222,10 @@ export function paletteToJson(name: string, stops: Stop[], interpolation: Interp
 
 /** File-name-safe slug (keeps Cyrillic letters). */
 export function slugify(name: string): string {
-  const s = name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  const s = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
   return s.slice(0, 48) || 'palette';
 }

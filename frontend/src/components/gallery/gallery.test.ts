@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PARAMS } from '../../lib/defaults';
-import { FAMILY_IDS, categoryOf, filterItems, matchesQuery, normalizeSearch, presetToItem, resolveParams, type GalleryItem } from './logic';
+import {
+  FAMILY_IDS,
+  categoryOf,
+  filterItems,
+  matchesQuery,
+  normalizeSearch,
+  presetToItem,
+  resolveParams,
+  type GalleryItem
+} from './logic';
 import { PALETTE_IDS, PRESETS, PRESET_CATEGORIES } from './presets';
 
 describe('gallery presets', () => {
@@ -50,7 +59,14 @@ describe('gallery presets', () => {
 
 describe('gallery filtering', () => {
   const items: GalleryItem[] = PRESETS.map((p) => presetToItem(p, p.id === 'tricorn'));
-  const user: GalleryItem = { ...items[0], key: 'saved-1', source: 'saved', name: ['Мой вид', 'Мой вид'], refId: '1', favorite: true };
+  const user: GalleryItem = {
+    ...items[0],
+    key: 'saved-1',
+    source: 'saved',
+    name: ['Мой вид', 'Мой вид'],
+    refId: '1',
+    favorite: true
+  };
   const rabbit = items.find((i) => i.refId === 'douady-rabbit')!;
 
   it('normalises case, ё and diacritics', () => {
@@ -70,12 +86,19 @@ describe('gallery filtering', () => {
     expect(filterItems(all, 'geometric', '').length).toBe(5);
     expect(filterItems(all, 'ifs', '').map((i) => i.family)).toEqual(['fern']);
     expect(filterItems(all, 'user', '')).toEqual([user]);
-    expect(filterItems(all, 'favorites', '').map((i) => i.key).sort()).toEqual(['preset-tricorn', 'saved-1']);
+    expect(
+      filterItems(all, 'favorites', '')
+        .map((i) => i.key)
+        .sort()
+    ).toEqual(['preset-tricorn', 'saved-1']);
     expect(filterItems(all, 'all', 'серпинского').length).toBe(2);
   });
 
   it('resolveParams applies family defaults then stored values', () => {
-    const p = resolveParams({ fractal: 'julia', c_re: 0, c_im: 1, power: 2 }, undefined, { ...DEFAULT_PARAMS, rotation: 90 });
+    const p = resolveParams({ fractal: 'julia', c_re: 0, c_im: 1, power: 2 }, undefined, {
+      ...DEFAULT_PARAMS,
+      rotation: 90
+    });
     expect(p.fractal).toBe('julia');
     expect(p.c_im).toBe(1);
     expect(p.rotation).toBe(0);

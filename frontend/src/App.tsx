@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import Shell from './components/shell/Shell';
-import { FFProvider } from './lib/store';
+import FFProvider from './lib/FFProvider';
 
 const Overview = lazy(() => import('./pages/Overview'));
 const Studio = lazy(() => import('./pages/Studio'));

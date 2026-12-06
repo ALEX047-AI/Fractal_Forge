@@ -13,11 +13,32 @@ import type { ColorParams, FractalId, FractalParams } from '../../api/types';
 export type PresetCategory = 'escape' | 'newton' | 'lyapunov' | 'geometric' | 'ifs';
 
 export type PaletteId =
-  | 'cosmic' | 'aurora' | 'inferno' | 'ocean' | 'neon' | 'mono' | 'gold' | 'deepspace' | 'scientific' | 'fire'
-  | 'glacier' | 'viridis';
+  | 'cosmic'
+  | 'aurora'
+  | 'inferno'
+  | 'ocean'
+  | 'neon'
+  | 'mono'
+  | 'gold'
+  | 'deepspace'
+  | 'scientific'
+  | 'fire'
+  | 'glacier'
+  | 'viridis';
 
 export const PALETTE_IDS: PaletteId[] = [
-  'cosmic', 'aurora', 'inferno', 'ocean', 'neon', 'mono', 'gold', 'deepspace', 'scientific', 'fire', 'glacier', 'viridis'
+  'cosmic',
+  'aurora',
+  'inferno',
+  'ocean',
+  'neon',
+  'mono',
+  'gold',
+  'deepspace',
+  'scientific',
+  'fire',
+  'glacier',
+  'viridis'
 ];
 
 export interface Preset {
@@ -41,9 +62,19 @@ export const PRESETS: Preset[] = [
   {
     id: 'seahorse-valley',
     name: ['Долина морских коньков', 'Seahorse Valley'],
-    note: ['Спирали между кардиоидой и кругом периода 2, c ≈ −0.7436 + 0.1318i', 'Spirals between the cardioid and the period-2 bulb, c ≈ −0.7436 + 0.1318i'],
+    note: [
+      'Спирали между кардиоидой и кругом периода 2, c ≈ −0.7436 + 0.1318i',
+      'Spirals between the cardioid and the period-2 bulb, c ≈ −0.7436 + 0.1318i'
+    ],
     category: 'escape',
-    params: { fractal: 'mandelbrot', power: 2, center_x: -0.743643887, center_y: 0.131825904, span: 0.012, max_iter: 600 },
+    params: {
+      fractal: 'mandelbrot',
+      power: 2,
+      center_x: -0.743643887,
+      center_y: 0.131825904,
+      span: 0.012,
+      max_iter: 600
+    },
     color: { palette: 'aurora' }
   },
   {
@@ -59,7 +90,14 @@ export const PRESETS: Preset[] = [
     name: ['Двойная спираль', 'Double spiral'],
     note: ['Спираль у c ≈ −0.77568 + 0.13647i (масштаб ≈ 8500×)', 'Spiral near c ≈ −0.77568 + 0.13647i (zoom ≈ 8500×)'],
     category: 'escape',
-    params: { fractal: 'mandelbrot', power: 2, center_x: -0.77568377, center_y: 0.13646737, span: 0.0004, max_iter: 1500 },
+    params: {
+      fractal: 'mandelbrot',
+      power: 2,
+      center_x: -0.77568377,
+      center_y: 0.13646737,
+      span: 0.0004,
+      max_iter: 1500
+    },
     color: { palette: 'inferno' }
   },
   {
@@ -83,7 +121,16 @@ export const PRESETS: Preset[] = [
     name: ['Кролик Дуади', 'Douady rabbit'],
     note: ['c = −0.123 + 0.745i, притягивающий цикл периода 3', 'c = −0.123 + 0.745i, attracting 3-cycle'],
     category: 'escape',
-    params: { fractal: 'julia', power: 2, center_x: 0, center_y: 0, span: 3.2, c_re: -0.123, c_im: 0.745, max_iter: 300 },
+    params: {
+      fractal: 'julia',
+      power: 2,
+      center_x: 0,
+      center_y: 0,
+      span: 3.2,
+      c_re: -0.123,
+      c_im: 0.745,
+      max_iter: 300
+    },
     color: { palette: 'neon' }
   },
   {
@@ -99,7 +146,16 @@ export const PRESETS: Preset[] = [
     name: ['Диск Зигеля', 'Siegel disk'],
     note: ['c на границе кардиоиды с золотым углом вращения', 'c on the cardioid with golden-mean rotation'],
     category: 'escape',
-    params: { fractal: 'julia', power: 2, center_x: 0, center_y: 0, span: 3.0, c_re: -0.390540870218399, c_im: -0.586787907346969, max_iter: 800 },
+    params: {
+      fractal: 'julia',
+      power: 2,
+      center_x: 0,
+      center_y: 0,
+      span: 3.0,
+      c_re: -0.390540870218399,
+      c_im: -0.586787907346969,
+      max_iter: 800
+    },
     color: { palette: 'viridis' }
   },
   {
@@ -113,7 +169,10 @@ export const PRESETS: Preset[] = [
   {
     id: 'burning-ship-detail',
     name: ['«Корабль» (деталь)', 'The “ship” (detail)'],
-    note: ['Деталь около c ≈ −1.762 − 0.028i; вид повёрнут на 180°, чтобы «мачты» смотрели вверх (ось Im направлена вверх)', 'Detail near c ≈ −1.762 − 0.028i; view rotated 180° so the “masts” point up (Im axis points up)'],
+    note: [
+      'Деталь около c ≈ −1.762 − 0.028i; вид повёрнут на 180°, чтобы «мачты» смотрели вверх (ось Im направлена вверх)',
+      'Detail near c ≈ −1.762 − 0.028i; view rotated 180° so the “masts” point up (Im axis points up)'
+    ],
     category: 'escape',
     params: { fractal: 'burningship', center_x: -1.762, center_y: -0.028, span: 0.1, rotation: 180, max_iter: 400 },
     color: { palette: 'inferno' }
@@ -147,7 +206,18 @@ export const PRESETS: Preset[] = [
     name: ['Феникс', 'Phoenix'],
     note: ['c = 0.5667, p = −0.5 (поворот 90°)', 'c = 0.5667, p = −0.5 (rotated 90°)'],
     category: 'escape',
-    params: { fractal: 'phoenix', center_x: 0, center_y: 0, span: 3.4, rotation: 90, c_re: 0.5667, c_im: 0, phoenix_re: -0.5, phoenix_im: 0, max_iter: 300 },
+    params: {
+      fractal: 'phoenix',
+      center_x: 0,
+      center_y: 0,
+      span: 3.4,
+      rotation: 90,
+      c_re: 0.5667,
+      c_im: 0,
+      phoenix_re: -0.5,
+      phoenix_im: 0,
+      max_iter: 300
+    },
     color: { palette: 'gold' }
   },
   {
@@ -155,7 +225,16 @@ export const PRESETS: Preset[] = [
     name: ['Ньютон, z³ − 1', 'Newton, z³ − 1'],
     note: ['Бассейны трёх корней из единицы', 'Basins of the three cube roots of unity'],
     category: 'newton',
-    params: { fractal: 'newton', center_x: 0, center_y: 0, span: 3.0, newton_degree: 3, relax_re: 1, relax_im: 0, max_iter: 60 },
+    params: {
+      fractal: 'newton',
+      center_x: 0,
+      center_y: 0,
+      span: 3.0,
+      newton_degree: 3,
+      relax_re: 1,
+      relax_im: 0,
+      max_iter: 60
+    },
     color: { palette: 'neon' }
   },
   {
@@ -163,7 +242,16 @@ export const PRESETS: Preset[] = [
     name: ['Ньютон, z⁵ − 1', 'Newton, z⁵ − 1'],
     note: ['Пять бассейнов притяжения', 'Five basins of attraction'],
     category: 'newton',
-    params: { fractal: 'newton', center_x: 0, center_y: 0, span: 3.0, newton_degree: 5, relax_re: 1, relax_im: 0, max_iter: 60 },
+    params: {
+      fractal: 'newton',
+      center_x: 0,
+      center_y: 0,
+      span: 3.0,
+      newton_degree: 5,
+      relax_re: 1,
+      relax_im: 0,
+      max_iter: 60
+    },
     color: { palette: 'cosmic' }
   },
   {

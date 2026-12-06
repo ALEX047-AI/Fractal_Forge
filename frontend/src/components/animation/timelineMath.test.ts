@@ -1,11 +1,33 @@
 import type { Keyframe } from '../../api/types';
 import { DEFAULT_COLOR, DEFAULT_PARAMS } from '../../lib/defaults';
 import {
-  EASING_FN, duplicateTimes, easingPath, formatTime, formatTimecode, frameCount, frameIndex, hasTimeConflict, insertKeyframe,
-  moveKeyframe, quantize, removeKeyframe, replaceKeyframeAt, rulerLabel, rulerTicks, sortKeyframes, spanAt, thumbnailTimes, zoomDive
+  EASING_FN,
+  duplicateTimes,
+  easingPath,
+  formatTime,
+  formatTimecode,
+  frameCount,
+  frameIndex,
+  hasTimeConflict,
+  insertKeyframe,
+  moveKeyframe,
+  quantize,
+  removeKeyframe,
+  replaceKeyframeAt,
+  rulerLabel,
+  rulerTicks,
+  sortKeyframes,
+  spanAt,
+  thumbnailTimes,
+  zoomDive
 } from './timelineMath';
 
-const kf = (time: number, span = 3.4, easing: Keyframe['easing'] = 'ease-in-out'): Keyframe => ({ time, params: { span }, color: {}, easing });
+const kf = (time: number, span = 3.4, easing: Keyframe['easing'] = 'ease-in-out'): Keyframe => ({
+  time,
+  params: { span },
+  color: {},
+  easing
+});
 
 describe('keyframe list editing', () => {
   it('sorts by time without mutating', () => {

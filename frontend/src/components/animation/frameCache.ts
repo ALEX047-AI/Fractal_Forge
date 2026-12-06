@@ -6,6 +6,7 @@
  * bounded concurrency; "urgent" requests (scrubbing) jump the queue. The
  * whole cache is invalidated when the keyframes or the resolution change.
  */
+import { errorText, isAbort } from '../../api/client';
 export type FrameFetcher = (time: number, signal: AbortSignal) => Promise<Blob>;
 
 export const timeKey = (t: number) => (Math.round(t * 1e6) / 1e6).toFixed(6);
@@ -99,8 +100,9 @@ export class FrameCache {
   }
 
   private pump(): void {
-    while (!this.disposed && this.running < this.concurrency && this.queue.length) {
-      const item = this.queue.shift()!;
+    while (!this.disposed && this.running < this.concurrency) {
+      const item = this.queue.shift();
+      if (!item) return;
       const k = timeKey(item.time);
       this.running += 1;
       this.fetcher(item.time, this.ctrl.signal)
@@ -111,8 +113,8 @@ export class FrameCache {
           this.evict();
           item.resolve(url);
         })
-        .catch((e) => {
-          if (!this.disposed && (e as { name?: string })?.name !== 'AbortError') this.errors.set(k, String((e as Error)?.message || e));
+        .catch((e: unknown) => {
+          if (!this.disposed && !isAbort(e)) this.errors.set(k, errorText(e));
           item.reject(e);
         })
         .finally(() => {

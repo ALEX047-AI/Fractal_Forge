@@ -45,7 +45,7 @@ export const DEFAULT_COLOR: ColorParams = {
 export function paramsForFamily(spec: FractalSpec, base: FractalParams = DEFAULT_PARAMS): FractalParams {
   const next: FractalParams = { ...base, fractal: spec.id };
   for (const p of spec.params) {
-    (next as unknown as Record<string, unknown>)[p.key as string] = p.default;
+    (next as unknown as Record<string, unknown>)[p.key] = p.default;
   }
   next.center_x = spec.view.center_x;
   next.center_y = spec.view.center_y;

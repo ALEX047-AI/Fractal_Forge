@@ -1,6 +1,6 @@
 /** Request a frame from the server CPU sphere tracer (POST /api/render3d). */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isAbort, postForBlob } from '../../api/client';
+import { isAbort, postForBlob, errorText } from '../../api/client';
 import type { Render3DRequest } from './uniforms';
 
 export interface CpuFrame {
@@ -34,7 +34,7 @@ export function useCpuRender() {
       urlRef.current = url;
       setFrame({ url, blob, ms: performance.now() - t0, width: req.width, height: req.height, request: req });
     } catch (e) {
-      if (!isAbort(e)) setError(String((e as Error)?.message || e));
+      if (!isAbort(e)) setError(errorText(e));
     } finally {
       if (ctrl.current === c) {
         setBusy(false);
@@ -49,10 +49,13 @@ export function useCpuRender() {
     setBusy(false);
   }, []);
 
-  useEffect(() => () => {
-    ctrl.current?.abort();
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      ctrl.current?.abort();
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    },
+    []
+  );
 
   return { frame, busy, error, render, cancel };
 }

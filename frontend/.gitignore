@@ -1,0 +1,5 @@
+# Playwright output
+e2e/artifacts/
+e2e/.results/
+playwright-report/
+test-results/

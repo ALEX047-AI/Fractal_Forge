@@ -122,8 +122,15 @@ export function planeToScreen(v: ViewLike, x: number, y: number, w: number, h: n
  * Zoom by `factor` (>1 = closer) keeping the plane point under the cursor fixed.
  * `minSpan` bounds the depth (MIN_SPAN = float64; DEEP_MIN_SPAN for perturbation families).
  */
-export function zoomAt<T extends ViewLike>(v: T, factor: number, px: number, py: number, w: number, h: number,
-  minSpan = MIN_SPAN): T {
+export function zoomAt<T extends ViewLike>(
+  v: T,
+  factor: number,
+  px: number,
+  py: number,
+  w: number,
+  h: number,
+  minSpan = MIN_SPAN
+): T {
   const span = Math.min(MAX_SPAN, Math.max(minSpan, v.span / factor));
   if (span === v.span) return v;
   // offset of the cursor from the centre, before and after (relative, so exact enough at any depth)

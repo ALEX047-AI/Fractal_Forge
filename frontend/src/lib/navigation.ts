@@ -1,9 +1,25 @@
 import {
-  Box, Clapperboard, Compass, GraduationCap, Images, LayoutDashboard, Microscope, Palette, ScanSearch, Settings, Sigma, Sparkles,
+  Box,
+  Clapperboard,
+  Compass,
+  GraduationCap,
+  Images,
+  LayoutDashboard,
+  Microscope,
+  Palette,
+  ScanSearch,
+  Settings,
+  Sigma,
+  Sparkles,
   type LucideIcon
 } from 'lucide-react';
 
-export interface Workspace { path: string; key: string; icon: LucideIcon; end?: boolean }
+export interface Workspace {
+  path: string;
+  key: string;
+  icon: LucideIcon;
+  end?: boolean;
+}
 
 export const WORKSPACES: Workspace[] = [
   { path: '/', key: 'nav.overview', icon: LayoutDashboard, end: true },

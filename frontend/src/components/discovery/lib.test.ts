@@ -1,13 +1,33 @@
 import type { DiscoveryCandidate } from '../../api/types';
 import {
-  COMPARE_MAX, candidateCsvRows, compareRows, evaluationsToBest, fmtParam, freshSeed, rowError, sortCandidates, spacePayload,
-  spaceRows, toggleCompare
+  COMPARE_MAX,
+  candidateCsvRows,
+  compareRows,
+  evaluationsToBest,
+  fmtParam,
+  freshSeed,
+  rowError,
+  sortCandidates,
+  spacePayload,
+  spaceRows,
+  toggleCompare
 } from './lib';
 
 const cand = (rank: number, score: number, entropy: number, dimRaw: number | null = 1.3): DiscoveryCandidate => ({
-  rank, index: rank * 10, thumbnail: '',
+  rank,
+  index: rank * 10,
+  thumbnail: '',
   params: { fractal: 'julia', c_re: -0.7 + rank / 100, c_im: 0.27 },
-  metrics: { score, entropy, edge_density: 0.5, complexity: 0.5, diversity: 0.5, dimension: 0.3, dimension_raw: dimRaw, inside_fraction: 0.1 }
+  metrics: {
+    score,
+    entropy,
+    edge_density: 0.5,
+    complexity: 0.5,
+    diversity: 0.5,
+    dimension: 0.3,
+    dimension_raw: dimRaw,
+    inside_fraction: 0.1
+  }
 });
 
 describe('search space', () => {
@@ -37,8 +57,16 @@ describe('sorting', () => {
     expect(sortCandidates(list, 'entropy', 'asc').map((c) => c.rank)).toEqual([1, 3, 2]);
   });
   it('puts missing values last', () => {
-    expect(sortCandidates(list, 'dimension_raw', 'asc').map((c) => c.rank).slice(-1)[0]).toBe(3);
-    expect(sortCandidates(list, 'dimension_raw', 'desc').map((c) => c.rank).slice(-1)[0]).toBe(3);
+    expect(
+      sortCandidates(list, 'dimension_raw', 'asc')
+        .map((c) => c.rank)
+        .slice(-1)[0]
+    ).toBe(3);
+    expect(
+      sortCandidates(list, 'dimension_raw', 'desc')
+        .map((c) => c.rank)
+        .slice(-1)[0]
+    ).toBe(3);
   });
   it('does not mutate the input', () => {
     const copy = [...list];
@@ -67,7 +95,7 @@ describe('misc', () => {
   });
   it('formats parameters', () => {
     expect(fmtParam(3)).toBe('3');
-    expect(fmtParam(-0.70000)).toBe('-0.7');
+    expect(fmtParam(-0.7)).toBe('-0.7');
     expect(fmtParam(0.00001234)).toBe('1.2340e-5');
   });
 });

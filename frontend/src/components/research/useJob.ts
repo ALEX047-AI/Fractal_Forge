@@ -3,7 +3,7 @@
  * The server job is cancelled when the component unmounts while it runs.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, isAbort, waitForJob } from '../../api/client';
+import { api, isAbort, waitForJob, errorText } from '../../api/client';
 import type { Job } from '../../api/types';
 
 export interface JobHandle<R> {
@@ -23,10 +23,13 @@ export function useJob<R>(): JobHandle<R> {
   const ctrl = useRef<AbortController | null>(null);
   const jobId = useRef<string | null>(null);
 
-  useEffect(() => () => {
-    ctrl.current?.abort();
-    if (jobId.current) api.cancelJob(jobId.current).catch(() => undefined);
-  }, []);
+  useEffect(
+    () => () => {
+      ctrl.current?.abort();
+      if (jobId.current) api.cancelJob(jobId.current).catch(() => undefined);
+    },
+    []
+  );
 
   const run = useCallback(async (submit: () => Promise<Job>) => {
     ctrl.current?.abort();
@@ -43,7 +46,7 @@ export function useJob<R>(): JobHandle<R> {
       if (final.status === 'failed') setError(final.error || final.message || 'failed');
       return final;
     } catch (e) {
-      if (!isAbort(e)) setError(String((e as Error).message || e));
+      if (!isAbort(e)) setError(errorText(e));
       return null;
     } finally {
       if (ctrl.current === c) {
@@ -55,7 +58,7 @@ export function useJob<R>(): JobHandle<R> {
 
   const stop = useCallback(() => {
     const id = jobId.current;
-    if (id) api.cancelJob(id).catch((e) => setError(String((e as Error).message || e)));
+    if (id) api.cancelJob(id).catch((e: unknown) => setError(errorText(e)));
   }, []);
 
   const reset = useCallback(() => {

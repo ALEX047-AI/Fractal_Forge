@@ -131,17 +131,24 @@ const GpuViewport = forwardRef<GpuViewportHandle, Props>(function GpuViewport(
     }
   );
 
-  useImperativeHandle(ref, () => ({
-    canvas: () => canvasRef.current,
-    snapshot: () =>
-      new Promise<Blob | null>((resolve) => {
-        const canvas = canvasRef.current;
-        if (!canvas || !marcherRef.current) return resolve(null);
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        draw(true);
-        canvas.toBlob((b) => resolve(b), 'image/png');
-      })
-  }), [draw]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      canvas: () => canvasRef.current,
+      snapshot: () =>
+        new Promise<Blob | null>((resolve) => {
+          const canvas = canvasRef.current;
+          if (!canvas || !marcherRef.current) {
+            resolve(null);
+            return;
+          }
+          if (rafRef.current) cancelAnimationFrame(rafRef.current);
+          draw(true);
+          canvas.toBlob((b) => resolve(b), 'image/png');
+        })
+    }),
+    [draw]
+  );
 
   return (
     <canvas

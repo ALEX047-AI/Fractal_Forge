@@ -222,4 +222,6 @@ export function shaderSources(api: 'webgl2' | 'webgl1'): { vertex: string; fragm
 }
 
 /** Names of all uniforms in the fragment shader except uRes (set by the renderer). */
-export const SHADER_UNIFORMS = Array.from(BODY.matchAll(/^uniform \w+ (\w+)(\[\d+\])?;/gm), (m) => m[1]).filter((n) => n !== 'uRes');
+export const SHADER_UNIFORMS = Array.from(BODY.matchAll(/^uniform \w+ (\w+)(\[\d+\])?;/gm), (m) => m[1]).filter(
+  (n) => n !== 'uRes'
+);

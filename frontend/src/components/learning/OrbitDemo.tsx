@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MousePointerClick, RotateCcw } from 'lucide-react';
-import { api, isAbort } from '../../api/client';
+import { api, isAbort, errorText } from '../../api/client';
 import type { ColorParams } from '../../api/types';
 import FractalCanvas from '../FractalCanvas';
 import { Button, Chip, Note } from '../ui';
@@ -8,7 +8,8 @@ import { sanitizeColor } from '../../lib/defaults';
 import { useFF } from '../../lib/store';
 import { formatComplex, formatZoom, planeToScreen, type ViewLike } from '../../lib/view';
 import { demoParams, orbitPath } from './math';
-import { DemoPanel, useElementSize, useOpenInStudio } from './shared';
+import { DemoPanel } from './shared';
+import { useElementSize, useOpenInStudio } from './hooks';
 
 interface OrbitResult {
   x: number;
@@ -19,7 +20,14 @@ interface OrbitResult {
   steps: number;
 }
 
-const BASE = demoParams({ fractal: 'mandelbrot', center_x: -0.6, center_y: 0, span: 3.4, max_iter: 300, escape_radius: 4 });
+const BASE = demoParams({
+  fractal: 'mandelbrot',
+  center_x: -0.6,
+  center_y: 0,
+  span: 3.4,
+  max_iter: 300,
+  escape_radius: 4
+});
 const COLOR: ColorParams = sanitizeColor({ palette: 'deepspace' });
 const SAMPLES: { label: string; x: number; y: number }[] = [
   { label: 'c = −1', x: -1, y: 0 },
@@ -52,7 +60,7 @@ export default function OrbitDemo() {
       const r = await api.orbit(BASE, x, y, STEPS, c.signal);
       setResult({ x, y, orbit: r.orbit, escaped_at: r.escaped_at, bounded: r.bounded, steps: STEPS });
     } catch (e) {
-      if (!isAbort(e)) setError(String((e as Error).message || e));
+      if (!isAbort(e)) setError(errorText(e));
     } finally {
       if (ctrl.current === c) setLoading(false);
     }
@@ -68,7 +76,19 @@ export default function OrbitDemo() {
     <DemoPanel
       title={t('learn.orbit.title')}
       onOpen={() => openInStudio(params, COLOR)}
-      actions={<Button size="xs" variant="ghost" icon={RotateCcw} onClick={() => { setView({ center_x: BASE.center_x, center_y: BASE.center_y, span: BASE.span }); setResult(null); }}>{t('common.reset')}</Button>}
+      actions={
+        <Button
+          size="xs"
+          variant="ghost"
+          icon={RotateCcw}
+          onClick={() => {
+            setView({ center_x: BASE.center_x, center_y: BASE.center_y, span: BASE.span });
+            setResult(null);
+          }}
+        >
+          {t('common.reset')}
+        </Button>
+      }
     >
       <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="relative aspect-[4/3] w-full overflow-hidden border border-ff-line">
@@ -82,19 +102,50 @@ export default function OrbitDemo() {
             <div ref={overlay.ref} className="pointer-events-none absolute inset-0">
               {w ? (
                 <svg width={w} height={h} className="absolute inset-0" aria-hidden>
-                  {origin ? <circle cx={origin.px} cy={origin.py} r={radiusPx} fill="none" stroke="rgba(255,255,255,0.28)" strokeDasharray="3 4" /> : null}
+                  {origin ? (
+                    <circle
+                      cx={origin.px}
+                      cy={origin.py}
+                      r={radiusPx}
+                      fill="none"
+                      stroke="rgba(255,255,255,0.28)"
+                      strokeDasharray="3 4"
+                    />
+                  ) : null}
                   {result ? (
                     <>
-                      <path d={orbitPath(result.orbit, view, w, h)} fill="none" stroke="rgb(var(--ff-cyan))" strokeWidth={1.3} strokeLinejoin="round" opacity={0.95} />
+                      <path
+                        d={orbitPath(result.orbit, view, w, h)}
+                        fill="none"
+                        stroke="rgb(var(--ff-cyan))"
+                        strokeWidth={1.3}
+                        strokeLinejoin="round"
+                        opacity={0.95}
+                      />
                       {result.orbit.slice(0, 60).map(([x, y], i) => {
                         const s = planeToScreen(view, x, y, w, h);
                         return Math.abs(s.px) < 4 * w && Math.abs(s.py) < 4 * h ? (
-                          <circle key={i} cx={s.px} cy={s.py} r={i === 0 ? 3 : 2} fill={i === 0 ? '#ffffff' : 'rgb(var(--ff-cyan))'} />
+                          <circle
+                            key={i}
+                            cx={s.px}
+                            cy={s.py}
+                            r={i === 0 ? 3 : 2}
+                            fill={i === 0 ? '#ffffff' : 'rgb(var(--ff-cyan))'}
+                          />
                         ) : null;
                       })}
                     </>
                   ) : null}
-                  {marker ? <circle cx={marker.px} cy={marker.py} r={5} fill="none" stroke="rgb(var(--ff-accent))" strokeWidth={2} /> : null}
+                  {marker ? (
+                    <circle
+                      cx={marker.px}
+                      cy={marker.py}
+                      r={5}
+                      fill="none"
+                      stroke="rgb(var(--ff-accent))"
+                      strokeWidth={2}
+                    />
+                  ) : null}
                 </svg>
               ) : null}
             </div>
@@ -109,7 +160,15 @@ export default function OrbitDemo() {
           </p>
           <div className="flex flex-wrap gap-1">
             {SAMPLES.map((s) => (
-              <Button key={s.label} size="xs" variant="subtle" onClick={() => void pick(s.x, s.y)} className="font-mono">{s.label}</Button>
+              <Button
+                key={s.label}
+                size="xs"
+                variant="subtle"
+                onClick={() => void pick(s.x, s.y)}
+                className="font-mono"
+              >
+                {s.label}
+              </Button>
             ))}
           </div>
           {error ? <Note tone="err">{error}</Note> : null}
@@ -122,10 +181,16 @@ export default function OrbitDemo() {
               ) : (
                 <Chip tone="warn">{t('learn.orbit.escaped', { n: result.escaped_at ?? '?' })}</Chip>
               )}
-              <p className="text-[10.5px] leading-relaxed text-ff-mute">{result.bounded ? t('learn.orbit.boundedNote') : t('learn.orbit.escapedNote')}</p>
+              <p className="text-[10.5px] leading-relaxed text-ff-mute">
+                {result.bounded ? t('learn.orbit.boundedNote') : t('learn.orbit.escapedNote')}
+              </p>
               <table className="ff-table border border-ff-line">
                 <thead>
-                  <tr><th>n</th><th>zₙ</th><th className="num">|zₙ|</th></tr>
+                  <tr>
+                    <th>n</th>
+                    <th>zₙ</th>
+                    <th className="num">|zₙ|</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {result.orbit.slice(0, 8).map(([x, y], i) => (
@@ -146,4 +211,3 @@ export default function OrbitDemo() {
     </DemoPanel>
   );
 }
-

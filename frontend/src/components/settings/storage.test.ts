@@ -4,18 +4,32 @@ import { clearOwned, exportFits, ownedKeys, usedBytes } from './storage';
 /** In-memory Storage (Node's own global localStorage may shadow jsdom's in recent Node versions). */
 class MemoryStorage implements Storage {
   private m = new Map<string, string>();
-  get length() { return this.m.size; }
-  clear() { this.m.clear(); }
-  getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null; }
-  key(i: number) { return [...this.m.keys()][i] ?? null; }
-  removeItem(k: string) { this.m.delete(k); }
-  setItem(k: string, v: string) { this.m.set(k, String(v)); }
+  get length() {
+    return this.m.size;
+  }
+  clear() {
+    this.m.clear();
+  }
+  getItem(k: string) {
+    return this.m.has(k) ? this.m.get(k)! : null;
+  }
+  key(i: number) {
+    return [...this.m.keys()][i] ?? null;
+  }
+  removeItem(k: string) {
+    this.m.delete(k);
+  }
+  setItem(k: string, v: string) {
+    this.m.set(k, v);
+  }
 }
 
 let localStorage: Storage;
 
 describe('settings storage helpers', () => {
-  beforeEach(() => { localStorage = new MemoryStorage(); });
+  beforeEach(() => {
+    localStorage = new MemoryStorage();
+  });
   it('only touches fractalforge.* keys', () => {
     localStorage.setItem('fractalforge.v2', '{"a":1}');
     localStorage.setItem('fractalforge.learn.read', '["intro"]');

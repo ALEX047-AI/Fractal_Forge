@@ -12,7 +12,13 @@ import ControlsPanel from '../components/studio3d/ControlsPanel';
 import CpuViewport from '../components/studio3d/CpuViewport';
 import GpuViewport, { type FrameStats, type GpuViewportHandle } from '../components/studio3d/GpuViewport';
 import ReferenceModal from '../components/studio3d/ReferenceModal';
-import { DEFAULT_3D, PRESETS_3D, defaultCameraFor, sanitize3D, type Studio3DSettings } from '../components/studio3d/settings';
+import {
+  DEFAULT_3D,
+  PRESETS_3D,
+  defaultCameraFor,
+  sanitize3D,
+  type Studio3DSettings
+} from '../components/studio3d/settings';
 import type { CpuFrame } from '../components/studio3d/useCpuRender';
 import { Button, Chip, IconButton, Menu, Select } from '../components/ui';
 import { useFF } from '../lib/store';
@@ -60,25 +66,40 @@ export default function Studio3D() {
 
   // ------------------------------------------------------------ status bar (throttled)
   const lastStatus = useRef(0);
-  const onStats = useCallback((f: FrameStats) => {
-    setStats(f);
-    const now = performance.now();
-    if (!f.interactive || now - lastStatus.current > 300) {
-      lastStatus.current = now;
-      setStatus({ render: 'done', time: f.ms, width: f.width, height: f.height, engine: f.api === 'webgl2' ? 'WebGL2 ray marching' : 'WebGL1 ray marching' });
-    }
-  }, [setStatus]);
-  const onCpuFrame = useCallback((f: CpuFrame) => {
-    setCpuFrame(f);
-    setStatus({ render: 'done', time: f.ms, width: f.width, height: f.height, engine: 'CPU sphere tracer (server)' });
-  }, [setStatus]);
+  const onStats = useCallback(
+    (f: FrameStats) => {
+      setStats(f);
+      const now = performance.now();
+      if (!f.interactive || now - lastStatus.current > 300) {
+        lastStatus.current = now;
+        setStatus({
+          render: 'done',
+          time: f.ms,
+          width: f.width,
+          height: f.height,
+          engine: f.api === 'webgl2' ? 'WebGL2 ray marching' : 'WebGL1 ray marching'
+        });
+      }
+    },
+    [setStatus]
+  );
+  const onCpuFrame = useCallback(
+    (f: CpuFrame) => {
+      setCpuFrame(f);
+      setStatus({ render: 'done', time: f.ms, width: f.width, height: f.height, engine: 'CPU sphere tracer (server)' });
+    },
+    [setStatus]
+  );
 
-  const onFailure = useCallback((f: Failure) => {
-    setFailure(f);
-    setNoticeHidden(false);
-    setStats(null);
-    notify(t(`s3d.fail.${f.reason}`), 'warn');
-  }, [notify, t]);
+  const onFailure = useCallback(
+    (f: Failure) => {
+      setFailure(f);
+      setNoticeHidden(false);
+      setStats(null);
+      notify(t(`s3d.fail.${f.reason}`), 'warn');
+    },
+    [notify, t]
+  );
 
   useEffect(() => {
     const el = boxRef.current;
@@ -125,7 +146,9 @@ export default function Studio3D() {
       <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1.5 border-b border-ff-line bg-ff-panel px-2 py-1">
         <Box size={13} className="text-ff-accent" aria-hidden />
         <span className="text-[12px] font-medium text-ff-ink">{t('s3d.title')}</span>
-        <Chip tone={cpuMode ? 'warn' : 'cyan'} title={stats?.gpu || undefined}>{engineLabel}</Chip>
+        <Chip tone={cpuMode ? 'warn' : 'cyan'} title={stats?.gpu || undefined}>
+          {engineLabel}
+        </Chip>
         <Menu
           label={t('s3d.presets')}
           icon={Sparkles}
@@ -141,10 +164,14 @@ export default function Studio3D() {
                 onChange={setCpuWidth}
                 options={CPU_WIDTHS.map((w) => ({ value: w, label: `${t('s3d.cpu.width')} ${w}` }))}
               />
-              <Button size="xs" icon={RefreshCw} onClick={retryGpu} title={t('s3d.retryHint')}>{t('s3d.retry')}</Button>
+              <Button size="xs" icon={RefreshCw} onClick={retryGpu} title={t('s3d.retryHint')}>
+                {t('s3d.retry')}
+              </Button>
             </>
           ) : null}
-          <Button size="xs" icon={Cpu} onClick={() => setRefOpen(true)} title={t('s3d.ref.hint')}>{t('s3d.ref.button')}</Button>
+          <Button size="xs" icon={Cpu} onClick={() => setRefOpen(true)} title={t('s3d.ref.hint')}>
+            {t('s3d.ref.button')}
+          </Button>
           <Button
             size="xs"
             variant="primary"
@@ -159,7 +186,11 @@ export default function Studio3D() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div ref={boxRef} className="relative min-h-[300px] min-w-0 flex-1 overflow-hidden" style={{ background: s.background }}>
+        <div
+          ref={boxRef}
+          className="relative min-h-[300px] min-w-0 flex-1 overflow-hidden"
+          style={{ background: s.background }}
+        >
           {cpuMode ? (
             <CpuViewport
               settings={s}
@@ -187,7 +218,10 @@ export default function Studio3D() {
           )}
 
           {failure && !noticeHidden ? (
-            <div role="alert" className="absolute left-2 right-2 top-2 max-w-[560px] border border-ff-warn/45 bg-ff-bg/90 px-2.5 py-2 text-[11px] leading-relaxed text-ff-warn">
+            <div
+              role="alert"
+              className="absolute left-2 right-2 top-2 max-w-[560px] border border-ff-warn/45 bg-ff-bg/90 px-2.5 py-2 text-[11px] leading-relaxed text-ff-warn"
+            >
               <div className="flex items-start gap-1.5">
                 <AlertTriangle size={13} className="mt-[1px] shrink-0" aria-hidden />
                 <div className="min-w-0 flex-1">
@@ -196,11 +230,18 @@ export default function Studio3D() {
                   {failure.log ? (
                     <details className="mt-1 text-ff-mute">
                       <summary className="cursor-pointer select-none">{t('s3d.fail.log')}</summary>
-                      <pre className="ff-scroll mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[10px]">{failure.log}</pre>
+                      <pre className="ff-scroll mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[10px]">
+                        {failure.log}
+                      </pre>
                     </details>
                   ) : null}
                 </div>
-                <IconButton icon={X} label={t('s3d.fail.hide')} onClick={() => setNoticeHidden(true)} className="-mr-1 -mt-1 shrink-0" />
+                <IconButton
+                  icon={X}
+                  label={t('s3d.fail.hide')}
+                  onClick={() => setNoticeHidden(true)}
+                  className="-mr-1 -mt-1 shrink-0"
+                />
               </div>
             </div>
           ) : null}
@@ -219,21 +260,38 @@ export default function Studio3D() {
           <div className="pointer-events-none absolute bottom-2 left-2 flex items-end gap-2">
             <AxisGizmo camera={s} />
             <div className="border border-ff-line/70 bg-ff-bg/80 px-2 py-1 font-mono text-[9.5px] leading-relaxed text-ff-mute">
-              {s.shape === 'mandelbulb' ? <div>n = {s.power.toFixed(1)} · iter {s.iterations}</div> : <div>Menger L{s.mengerLevel}</div>}
+              {s.shape === 'mandelbulb' ? (
+                <div>
+                  n = {s.power.toFixed(1)} · iter {s.iterations}
+                </div>
+              ) : (
+                <div>Menger L{s.mengerLevel}</div>
+              )}
               {cpuMode ? (
-                cpuFrame ? <div>{cpuFrame.width}×{cpuFrame.height} · {Math.round(cpuFrame.ms)} ms · CPU</div> : <div>CPU …</div>
+                cpuFrame ? (
+                  <div>
+                    {cpuFrame.width}×{cpuFrame.height} · {Math.round(cpuFrame.ms)} ms · CPU
+                  </div>
+                ) : (
+                  <div>CPU …</div>
+                )
               ) : stats ? (
                 <>
                   <div>
                     {stats.width}×{stats.height} · {Math.round(stats.scale * 100)}%
                     {stats.interactive ? <span className="text-ff-warn"> · {t('s3d.interactive')}</span> : null}
                   </div>
-                  <div>{t('s3d.frameTime')} {stats.ms < 10 ? stats.ms.toFixed(1) : Math.round(stats.ms)} ms · {s.maxSteps} {t('s3d.stepsShort')}</div>
+                  <div>
+                    {t('s3d.frameTime')} {stats.ms < 10 ? stats.ms.toFixed(1) : Math.round(stats.ms)} ms · {s.maxSteps}{' '}
+                    {t('s3d.stepsShort')}
+                  </div>
                 </>
               ) : null}
             </div>
           </div>
-          <div className="pointer-events-none absolute bottom-2 right-2 hidden max-w-[46%] text-right text-[10px] text-ff-mute sm:block">{t('s3d.controlsHint')}</div>
+          <div className="pointer-events-none absolute bottom-2 right-2 hidden max-w-[46%] text-right text-[10px] text-ff-mute sm:block">
+            {t('s3d.controlsHint')}
+          </div>
         </div>
 
         <aside className="ff-scroll max-h-[46vh] shrink-0 overflow-y-auto border-t border-ff-line bg-ff-panel lg:max-h-none lg:w-[300px] lg:border-l lg:border-t-0">

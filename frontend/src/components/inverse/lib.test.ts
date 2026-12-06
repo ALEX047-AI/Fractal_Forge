@@ -1,27 +1,79 @@
 import type { InverseCandidate, InverseCatalog } from '../../api/inverse';
 import {
-  DEFAULT_SETTINGS, brief, buildJobBody, fmtComplex, candidatesCsv, cleanTrace, csvCell, fmtFree, freeValue, fmtNum, improvement, restoreSettings,
-  settingsErrors, settingsFromCatalog, slugify, sortCandidates, startPoint, toggleFamily
+  DEFAULT_SETTINGS,
+  brief,
+  buildJobBody,
+  fmtComplex,
+  candidatesCsv,
+  cleanTrace,
+  csvCell,
+  fmtFree,
+  freeValue,
+  fmtNum,
+  improvement,
+  localizedAmbiguity,
+  localizedNotes,
+  restoreSettings,
+  settingsErrors,
+  settingsFromCatalog,
+  slugify,
+  sortCandidates,
+  startPoint,
+  toggleFamily
 } from './lib';
 
 const metrics = (iou: number, ssim: number | null = 0.9, boundary: number | null = 1) => ({
-  iou, dice: (2 * iou) / (1 + iou), pixel_accuracy: 0.99, normalized_error: 1 - iou, boundary_mean_px: boundary,
-  boundary_hd95_px: 2, ssim, roi_error: null, outside_error: null, protected_error: null
+  iou,
+  dice: (2 * iou) / (1 + iou),
+  pixel_accuracy: 0.99,
+  normalized_error: 1 - iou,
+  boundary_mean_px: boundary,
+  boundary_hd95_px: 2,
+  ssim,
+  roi_error: null,
+  outside_error: null,
+  protected_error: null
 });
 const cand = (rank: number, loss: number, iou: number, extra: Partial<InverseCandidate> = {}): InverseCandidate => ({
-  rank, family: 'julia', params: { fractal: 'julia', c_re: -0.4, c_im: 0.6 }, free: { c_re: -0.4, c_im: 0.6 },
-  formula: 'z ↦ z² + c,  c = −0.4000 + 0.6000i', loss, complexity: 2, metrics: metrics(iou), mask: '', diff: '', ambiguous_with: [],
+  rank,
+  family: 'julia',
+  params: { fractal: 'julia', c_re: -0.4, c_im: 0.6 },
+  free: { c_re: -0.4, c_im: 0.6 },
+  formula: 'z ↦ z² + c,  c = −0.4000 + 0.6000i',
+  loss,
+  complexity: 2,
+  metrics: metrics(iou),
+  mask: '',
+  diff: '',
+  ambiguous_with: [],
   ...extra
 });
 
 const catalog: InverseCatalog = {
   families: [
-    { id: 'julia', name: ['Жюлиа', 'Julia'], formula: 'z² + c', params: [{ name: 'c_re', lo: -2, hi: 0.6 }, { name: 'c_im', lo: -1.2, hi: 1.2 }], complexity: 2 },
+    {
+      id: 'julia',
+      name: ['Жюлиа', 'Julia'],
+      formula: 'z² + c',
+      params: [
+        { name: 'c_re', lo: -2, hi: 0.6 },
+        { name: 'c_im', lo: -1.2, hi: 1.2 }
+      ],
+      complexity: 2
+    },
     { id: 'multibrot', name: 'Multibrot', formula: 'z^d + c', params: [{ name: 'power', lo: 2, hi: 6 }], complexity: 3 }
   ],
   methods: ['multilevel', 'differential_evolution', 'random'],
-  defaults: { families: ['julia'], method: 'differential_evolution', budget: 900, seed: 7, resolution: 64,
-    weights: { roi: 3, protected: 5, global: 1, complexity: 0.02 }, align: 'similarity', top_k: 4 }
+  defaults: {
+    families: ['julia'],
+    method: 'differential_evolution',
+    budget: 900,
+    seed: 7,
+    resolution: 64,
+    weights: { roi: 3, protected: 5, global: 1, complexity: 0.02 },
+    align: 'similarity',
+    top_k: 4
+  }
 };
 
 describe('settings', () => {
@@ -39,11 +91,20 @@ describe('settings', () => {
   });
   it('reports blocking errors', () => {
     expect(settingsErrors(DEFAULT_SETTINGS, 10, 100)).toEqual([]);
-    expect(settingsErrors({ ...DEFAULT_SETTINGS, families: [] }, 0, 100)).toEqual(['inverse.err.noFamily', 'inverse.err.emptyTarget']);
+    expect(settingsErrors({ ...DEFAULT_SETTINGS, families: [] }, 0, 100)).toEqual([
+      'inverse.err.noFamily',
+      'inverse.err.emptyTarget'
+    ]);
     expect(settingsErrors(DEFAULT_SETTINGS, 100, 100)).toEqual(['inverse.err.fullTarget']);
   });
   it('restores stored settings tolerantly', () => {
-    const s = restoreSettings({ budget: 300, weights: { roi: 9, bogus: 1 }, align: 'weird', edit_resolution: 999, local: true });
+    const s = restoreSettings({
+      budget: 300,
+      weights: { roi: 9, bogus: 1 },
+      align: 'weird',
+      edit_resolution: 999,
+      local: true
+    });
     expect(s.budget).toBe(300);
     expect(s.weights.roi).toBe(9);
     expect(s.weights.global).toBe(DEFAULT_SETTINGS.weights.global);
@@ -72,7 +133,9 @@ describe('job body', () => {
     expect(noStart.start).toBeNull();
   });
   it('collects the free parameters of the selected families only', () => {
-    expect(startPoint(catalog, ['multibrot'], { fractal: 'julia', c_re: -0.4, c_im: 0.6, power: 3 })).toEqual({ power: 3 });
+    expect(startPoint(catalog, ['multibrot'], { fractal: 'julia', c_re: -0.4, c_im: 0.6, power: 3 })).toEqual({
+      power: 3
+    });
     expect(startPoint(catalog, [], { c_re: 1 })).toBeNull();
     expect(startPoint(null, ['julia'], { c_re: 1, c_im: 0 })).toBeNull();
   });
@@ -84,7 +147,11 @@ describe('job body', () => {
 });
 
 describe('result sorting and formatting', () => {
-  const list = [cand(1, 0.01, 0.97), cand(2, 0.05, 0.99), cand(3, 0.02, 0.9, { metrics: { ...metrics(0.9, null, null) } })];
+  const list = [
+    cand(1, 0.01, 0.97),
+    cand(2, 0.05, 0.99),
+    cand(3, 0.02, 0.9, { metrics: { ...metrics(0.9, null, null) } })
+  ];
   it('sorts by loss ascending and IoU descending', () => {
     expect(sortCandidates(list, 'loss').map((c) => c.rank)).toEqual([1, 3, 2]);
     expect(sortCandidates(list, 'iou').map((c) => c.rank)).toEqual([2, 1, 3]);
@@ -110,8 +177,16 @@ describe('result sorting and formatting', () => {
     expect(improvement(0.1, 0)).toBeNull();
   });
   it('cleans the convergence trace', () => {
-    expect(cleanTrace([{ evals: 200, best_loss: 0.3 }, { evals: 100, best_loss: 0.2 }, { evals: 300, best_loss: NaN }]))
-      .toEqual([{ evals: 100, best_loss: 0.2 }, { evals: 200, best_loss: 0.2 }]);
+    expect(
+      cleanTrace([
+        { evals: 200, best_loss: 0.3 },
+        { evals: 100, best_loss: 0.2 },
+        { evals: 300, best_loss: NaN }
+      ])
+    ).toEqual([
+      { evals: 100, best_loss: 0.2 },
+      { evals: 200, best_loss: 0.2 }
+    ]);
     expect(cleanTrace(null)).toEqual([]);
   });
 });
@@ -125,7 +200,10 @@ describe('CSV builder', () => {
     expect(csvCell([2, 3])).toBe('2 3');
   });
   it('writes one row per candidate with free params as columns', () => {
-    const csv = candidatesCsv([cand(1, 0.01, 0.97, { ambiguous_with: [2] }), cand(2, 0.02, 0.95, { family: 'multibrot', free: { power: 3 } })]);
+    const csv = candidatesCsv([
+      cand(1, 0.01, 0.97, { ambiguous_with: [2] }),
+      cand(2, 0.02, 0.95, { family: 'multibrot', free: { power: 3 } })
+    ]);
     const lines = csv.trim().split('\r\n');
     expect(lines).toHaveLength(3);
     const header = lines[0].split(',');
@@ -157,5 +235,35 @@ describe('fmtComplex', () => {
     expect(fmtComplex([-0.123, 0.745], 3)).toBe('-0.123 + 0.745i');
     expect(fmtComplex([0.3, -0.5], 1)).toBe('0.3 − 0.5i');
     expect(fmtComplex(null)).toBe('—');
+  });
+});
+
+describe('localized notes', () => {
+  const note = (ru: string, en: string) => ({ code: 'note_x', params: {}, text: { ru, en } });
+  it('prefers notes_i18n in the UI language', () => {
+    const r = { notes: ['старое'], notes_i18n: [note('цель недостижима', 'target is unreachable')] };
+    expect(localizedNotes(r, 'en')).toEqual(['target is unreachable']);
+    expect(localizedNotes(r, 'ru')).toEqual(['цель недостижима']);
+  });
+  it('falls back to plain notes for results saved before notes_i18n existed', () => {
+    expect(localizedNotes({ notes: ['только русский'] }, 'en')).toEqual(['только русский']);
+    expect(localizedNotes({ notes: ['a'], notes_i18n: [] }, 'en')).toEqual(['a']);
+  });
+  it('falls back to Russian when an English text is empty', () => {
+    expect(localizedNotes({ notes: [], notes_i18n: [note('только ru', '')] }, 'en')).toEqual(['только ru']);
+  });
+  it('localises the ambiguity message', () => {
+    const parts = [note('неоднозначно', 'ambiguous')];
+    expect(
+      localizedAmbiguity(
+        { ambiguity: 'неоднозначно', ambiguity_i18n: { text: { ru: 'неоднозначно', en: 'ambiguous' } } },
+        'en'
+      )
+    ).toBe('ambiguous');
+    expect(localizedAmbiguity({ ambiguity: 'неоднозначно', ambiguity_i18n: { text: parts[0].text } }, 'ru')).toBe(
+      'неоднозначно'
+    );
+    expect(localizedAmbiguity({ ambiguity: 'старое' }, 'en')).toBe('старое');
+    expect(localizedAmbiguity({ ambiguity: null, ambiguity_i18n: null }, 'en')).toBeNull();
   });
 });

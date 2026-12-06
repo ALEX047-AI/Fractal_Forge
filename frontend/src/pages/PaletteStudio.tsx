@@ -7,7 +7,17 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, Check, Download, FolderInput, Plus, RotateCcw, Save, StretchHorizontal, Trash2, Upload, Crosshair
+  ArrowLeftRight,
+  Check,
+  Download,
+  FolderInput,
+  Plus,
+  RotateCcw,
+  Save,
+  StretchHorizontal,
+  Trash2,
+  Upload,
+  Crosshair
 } from 'lucide-react';
 import { downloadBlob } from '../api/client';
 import type { ColorMode, ColorParams, FractalParams, Interpolation, PaletteSpec, Stop } from '../api/types';
@@ -15,34 +25,92 @@ import FractalCanvas from '../components/FractalCanvas';
 import Thumb from '../components/Thumb';
 import GradientEditor from '../components/palette/GradientEditor';
 import {
-  INTERPOLATIONS, MAX_STOPS, MIN_STOPS, addStop, gradientCss, moveStop, normalizeHex, paletteToJson, parsePaletteJson,
-  recolorStop, removeStop, roundPos, sameStops, slugify, sortWithIndex, distributeEvenly, type ParseIssue
+  INTERPOLATIONS,
+  MAX_STOPS,
+  MIN_STOPS,
+  addStop,
+  gradientCss,
+  moveStop,
+  normalizeHex,
+  paletteToJson,
+  parsePaletteJson,
+  recolorStop,
+  removeStop,
+  roundPos,
+  sameStops,
+  slugify,
+  sortWithIndex,
+  distributeEvenly,
+  type ParseIssue
 } from '../components/palette/gradient';
 import { useDebounced } from '../components/palette/useDebounced';
 import {
-  Button, Chip, Field, IconButton, Note, NumberInput, SectionTitle, Select, Slider, TextInput, Toggle, cn
+  Button,
+  Chip,
+  Field,
+  IconButton,
+  Note,
+  NumberInput,
+  SectionTitle,
+  Select,
+  Slider,
+  TextInput,
+  Toggle
 } from '../components/ui';
+import { cn } from '../lib/cn';
 import { reverseStops, sortStops } from '../lib/palettes';
 import { useFF } from '../lib/store';
 import type { ViewLike } from '../lib/view';
 
-type ColoringFields = Pick<ColorParams, 'color_mode' | 'color_density' | 'color_offset' | 'contrast' | 'invert' | 'interior_color'>;
+type ColoringFields = Pick<
+  ColorParams,
+  'color_mode' | 'color_density' | 'color_offset' | 'contrast' | 'invert' | 'interior_color'
+>;
 
 const COLOR_MODES: ColorMode[] = ['cyclic', 'normalized', 'log', 'histogram'];
 const JULIA_PREVIEW: Partial<FractalParams> = {
-  fractal: 'julia', c_re: -0.8, c_im: 0.156, center_x: 0, center_y: 0, span: 3.2, rotation: 0, max_iter: 300, escape_radius: 4
+  fractal: 'julia',
+  c_re: -0.8,
+  c_im: 0.156,
+  center_x: 0,
+  center_y: 0,
+  span: 3.2,
+  rotation: 0,
+  max_iter: 300,
+  escape_radius: 4
 };
 
 const coloringOf = (c: ColorParams): ColoringFields => ({
-  color_mode: c.color_mode, color_density: c.color_density, color_offset: c.color_offset,
-  contrast: c.contrast, invert: c.invert, interior_color: c.interior_color
+  color_mode: c.color_mode,
+  color_density: c.color_density,
+  color_offset: c.color_offset,
+  contrast: c.contrast,
+  invert: c.invert,
+  interior_color: c.interior_color
 });
-const viewOf = (p: FractalParams): ViewLike => ({ center_x: p.center_x, center_y: p.center_y, span: p.span, rotation: p.rotation });
+const viewOf = (p: FractalParams): ViewLike => ({
+  center_x: p.center_x,
+  center_y: p.center_y,
+  span: p.span,
+  rotation: p.rotation
+});
 const cloneStops = (s: Stop[]) => s.map((x) => ({ pos: x.pos, color: x.color.toLowerCase() }));
 
 export default function PaletteStudio() {
   const {
-    t, label, params, color, setColor, palettes, customPalettes, activeStops, savePalette, deletePalette, notify, askConfirm, catalog
+    t,
+    label,
+    params,
+    color,
+    setColor,
+    palettes,
+    customPalettes,
+    activeStops,
+    savePalette,
+    deletePalette,
+    notify,
+    askConfirm,
+    catalog
   } = useFF();
 
   const [stops, setStops] = useState<Stop[]>(() => cloneStops(activeStops));
@@ -136,7 +204,8 @@ export default function PaletteStudio() {
   const projectStops = color.stops && color.stops.length >= 2 ? color.stops : activeStops;
   const cur = coloringOf(color);
   const dirtyVsProject =
-    !sameStops(stops, projectStops) || interp !== color.interpolation ||
+    !sameStops(stops, projectStops) ||
+    interp !== color.interpolation ||
     (Object.keys(coloring) as (keyof ColoringFields)[]).some((k) => coloring[k] !== cur[k]);
 
   const apply = () => {
@@ -204,7 +273,10 @@ export default function PaletteStudio() {
 
   const onExport = () => {
     const n = trimmed || 'palette';
-    downloadBlob(new Blob([paletteToJson(n, stops, interp)], { type: 'application/json' }), `palette-${slugify(n)}.json`);
+    downloadBlob(
+      new Blob([paletteToJson(n, stops, interp)], { type: 'application/json' }),
+      `palette-${slugify(n)}.json`
+    );
   };
 
   // ---------------------------------------------------------------- previews
@@ -213,17 +285,23 @@ export default function PaletteStudio() {
     [color, coloring, sourceId, stops, interp]
   );
   const previewColor = useDebounced(editorColor, 140);
-  const previewParams = useMemo<FractalParams>(() => ({ ...params, ...view, rotation: view.rotation ?? params.rotation }), [params, view]);
+  const previewParams = useMemo<FractalParams>(
+    () => ({ ...params, ...view, rotation: view.rotation ?? params.rotation }),
+    [params, view]
+  );
 
-  const sel = stops[Math.min(selected, stops.length - 1)];
   const selIndex = Math.min(selected, stops.length - 1);
-  const modes = (catalog?.color_modes?.length ? catalog.color_modes : COLOR_MODES) as ColorMode[];
+  // a gradient always has at least MIN_STOPS stops, but guard the editor against an empty draft
+  const sel = selIndex >= 0 ? stops[selIndex] : undefined;
+  const modes = catalog?.color_modes.length ? catalog.color_modes : COLOR_MODES;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* toolbar */}
       <div className="ff-scroll flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-ff-line bg-ff-panel px-2">
-        <span className="hidden text-[10.5px] uppercase tracking-[0.08em] text-ff-mute sm:inline">{t('pstu.interpolation')}</span>
+        <span className="hidden text-[10.5px] uppercase tracking-[0.08em] text-ff-mute sm:inline">
+          {t('pstu.interpolation')}
+        </span>
         <Select<Interpolation>
           ariaLabel={t('pstu.interpolation')}
           value={interp}
@@ -235,13 +313,25 @@ export default function PaletteStudio() {
           options={INTERPOLATIONS.map((v) => ({ value: v, label: t(`pstu.interp.${v}`) }))}
           className="w-[130px] shrink-0"
         />
-        <Button size="xs" variant="ghost" icon={ArrowLeftRight} title={t('pstu.reverseHint')} onClick={() => editStops(reverseStops(stops), stops.length - 1 - selIndex)}>
+        <Button
+          size="xs"
+          variant="ghost"
+          icon={ArrowLeftRight}
+          title={t('pstu.reverseHint')}
+          onClick={() => editStops(reverseStops(stops), stops.length - 1 - selIndex)}
+        >
           {t('pstu.reverse')}
         </Button>
-        <Button size="xs" variant="ghost" icon={StretchHorizontal} title={t('pstu.distributeHint')} onClick={() => {
-          const res = sortWithIndex(stops, selIndex);
-          editStops(distributeEvenly(res.stops), res.index);
-        }}>
+        <Button
+          size="xs"
+          variant="ghost"
+          icon={StretchHorizontal}
+          title={t('pstu.distributeHint')}
+          onClick={() => {
+            const res = sortWithIndex(stops, selIndex);
+            editStops(distributeEvenly(res.stops), res.index);
+          }}
+        >
           {t('pstu.distribute')}
         </Button>
         <Button size="xs" variant="ghost" icon={RotateCcw} title={t('pstu.revertHint')} onClick={revertToProject}>
@@ -254,9 +344,21 @@ export default function PaletteStudio() {
         <Button size="xs" icon={Download} onClick={onExport}>
           {t('pstu.exportJson')}
         </Button>
-        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onImport(e)} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => void onImport(e)}
+        />
         <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
-          {dirtyVsProject ? <Chip tone="warn">{t('pstu.pending')}</Chip> : <Chip tone="ok"><Check size={10} /> {t('pstu.upToDate')}</Chip>}
+          {dirtyVsProject ? (
+            <Chip tone="warn">{t('pstu.pending')}</Chip>
+          ) : (
+            <Chip tone="ok">
+              <Check size={10} /> {t('pstu.upToDate')}
+            </Chip>
+          )}
           <Button
             size="xs"
             variant="primary"
@@ -278,7 +380,13 @@ export default function PaletteStudio() {
             <Chip>{builtins.length}</Chip>
           </div>
           {builtins.map((p) => (
-            <PaletteRow key={p.id} p={p} active={p.id === sourceId} inProject={p.id === color.palette && !color.stops} onLoad={() => loadPalette(p)} />
+            <PaletteRow
+              key={p.id}
+              p={p}
+              active={p.id === sourceId}
+              inProject={p.id === color.palette && !color.stops}
+              onLoad={() => loadPalette(p)}
+            />
           ))}
           <div className="flex h-8 shrink-0 items-center justify-between border-y border-ff-line px-2.5">
             <span className="text-[10.5px] uppercase tracking-[0.08em] text-ff-mute">{t('pstu.custom')}</span>
@@ -288,7 +396,14 @@ export default function PaletteStudio() {
             <p className="px-2.5 py-2 text-[10.5px] leading-relaxed text-ff-mute">{t('pstu.noCustom')}</p>
           ) : (
             customPalettes.map((p) => (
-              <PaletteRow key={p.id} p={p} active={p.id === sourceId} inProject={p.id === color.palette} onLoad={() => loadPalette(p)} onDelete={() => remove(p)} />
+              <PaletteRow
+                key={p.id}
+                p={p}
+                active={p.id === sourceId}
+                inProject={p.id === color.palette}
+                onLoad={() => loadPalette(p)}
+                onDelete={() => remove(p)}
+              />
             ))
           )}
         </aside>
@@ -297,8 +412,12 @@ export default function PaletteStudio() {
         <div className="ff-scroll min-w-0 flex-1 space-y-2 p-2 lg:overflow-y-auto">
           <section className="border border-ff-line bg-ff-panel">
             <header className="flex h-8 items-center justify-between gap-2 border-b border-ff-line px-2.5">
-              <h3 className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-ff-mute">{t('pstu.gradient')}</h3>
-              <span className="font-mono text-[10px] text-ff-mute">{t('pstu.stopsCount', { n: stops.length })} · {MIN_STOPS}–{MAX_STOPS}</span>
+              <h3 className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-ff-mute">
+                {t('pstu.gradient')}
+              </h3>
+              <span className="font-mono text-[10px] text-ff-mute">
+                {t('pstu.stopsCount', { n: stops.length })} · {MIN_STOPS}–{MAX_STOPS}
+              </span>
             </header>
             <div className="px-3 pb-2 pt-3">
               <GradientEditor
@@ -319,8 +438,10 @@ export default function PaletteStudio() {
                     key={i}
                     type="button"
                     onClick={() => setSelected(i)}
-                    className={cn('flex items-center gap-1.5 border px-1.5 py-1 text-left transition-colors',
-                      i === selIndex ? 'border-ff-accent/60 bg-ff-accent/10' : 'border-ff-line hover:bg-ff-raise')}
+                    className={cn(
+                      'flex items-center gap-1.5 border px-1.5 py-1 text-left transition-colors',
+                      i === selIndex ? 'border-ff-accent/60 bg-ff-accent/10' : 'border-ff-line hover:bg-ff-raise'
+                    )}
                   >
                     <span className="h-3.5 w-3.5 shrink-0 border border-ff-line" style={{ background: s.color }} />
                     <span className="font-mono text-[10px] text-ff-dim">{s.pos.toFixed(3)}</span>
@@ -333,8 +454,16 @@ export default function PaletteStudio() {
 
           <section className="border border-ff-line bg-ff-panel">
             <header className="flex h-8 items-center justify-between gap-2 border-b border-ff-line px-2.5">
-              <h3 className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-ff-mute">{t('pstu.preview')}</h3>
-              <Button size="xs" variant="ghost" icon={Crosshair} title={t('pstu.resetViewHint')} onClick={() => setView(viewOf(params))}>
+              <h3 className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-ff-mute">
+                {t('pstu.preview')}
+              </h3>
+              <Button
+                size="xs"
+                variant="ghost"
+                icon={Crosshair}
+                title={t('pstu.resetViewHint')}
+                onClick={() => setView(viewOf(params))}
+              >
                 {t('pstu.resetView')}
               </Button>
             </header>
@@ -343,7 +472,14 @@ export default function PaletteStudio() {
                 <FractalCanvas params={previewParams} color={previewColor} onView={(v) => setView(v)} />
               </div>
               <div className="flex flex-col gap-1.5 bg-ff-panel p-2">
-                <Thumb params={JULIA_PREVIEW} color={previewColor} width={280} height={180} className="w-full border border-ff-line" alt={t('pstu.juliaPreview')} />
+                <Thumb
+                  params={JULIA_PREVIEW}
+                  color={previewColor}
+                  width={280}
+                  height={180}
+                  className="w-full border border-ff-line"
+                  alt={t('pstu.juliaPreview')}
+                />
                 <span className="text-[10.5px] text-ff-mute">{t('pstu.juliaPreview')}</span>
                 <div className="h-3 w-full border border-ff-line" style={{ background: gradientCss(stops, interp) }} />
                 <p className="mt-auto text-[10.5px] leading-relaxed text-ff-mute">{t('pstu.previewHint')}</p>
@@ -356,7 +492,9 @@ export default function PaletteStudio() {
         {/* inspector */}
         <aside className="ff-scroll shrink-0 border-t border-ff-line bg-ff-panel lg:w-[300px] lg:overflow-y-auto lg:border-l lg:border-t-0">
           <section className="border-b border-ff-line px-2.5 py-2.5">
-            <SectionTitle right={<span className="font-mono text-[10px] text-ff-mute">#{selIndex + 1}</span>}>{t('pstu.selectedStop')}</SectionTitle>
+            <SectionTitle right={<span className="font-mono text-[10px] text-ff-mute">#{selIndex + 1}</span>}>
+              {t('pstu.selectedStop')}
+            </SectionTitle>
             {sel ? (
               <StopEditor
                 key={`${selIndex}-${stops.length}`}
@@ -375,8 +513,12 @@ export default function PaletteStudio() {
                 onAdd={() => {
                   const sorted = sortWithIndex(stops, selIndex);
                   const a = sorted.stops[sorted.index];
-                  const b = sorted.stops[sorted.index + 1];
-                  const pos = b ? (a.pos + b.pos) / 2 : sorted.index > 0 ? (a.pos + sorted.stops[sorted.index - 1].pos) / 2 : 0.5;
+                  const b = sorted.index + 1 < sorted.stops.length ? sorted.stops[sorted.index + 1] : null;
+                  const pos = b
+                    ? (a.pos + b.pos) / 2
+                    : sorted.index > 0
+                      ? (a.pos + sorted.stops[sorted.index - 1].pos) / 2
+                      : 0.5;
                   const res = addStop(sorted.stops, pos, interp);
                   if (res) {
                     const fin = sortWithIndex(res.stops, res.index);
@@ -397,36 +539,85 @@ export default function PaletteStudio() {
               />
             </Field>
             <p className="text-[10.5px] leading-relaxed text-ff-mute">{t(`pstu.modeHint.${coloring.color_mode}`)}</p>
-            <SliderField label={t('pstu.density')} value={coloring.color_density} min={0.01} max={100} sliderMax={10} step={0.01}
-              onChange={(v) => editColoring({ color_density: v })} />
-            <SliderField label={t('pstu.offset')} value={coloring.color_offset} min={-10} max={10} sliderMin={-1} sliderMax={1} step={0.01}
-              onChange={(v) => editColoring({ color_offset: v })} />
-            <SliderField label={t('pstu.contrast')} value={coloring.contrast} min={0.1} max={10} sliderMax={4} step={0.01}
-              onChange={(v) => editColoring({ contrast: v })} />
+            <SliderField
+              label={t('pstu.density')}
+              value={coloring.color_density}
+              min={0.01}
+              max={100}
+              sliderMax={10}
+              step={0.01}
+              onChange={(v) => editColoring({ color_density: v })}
+            />
+            <SliderField
+              label={t('pstu.offset')}
+              value={coloring.color_offset}
+              min={-10}
+              max={10}
+              sliderMin={-1}
+              sliderMax={1}
+              step={0.01}
+              onChange={(v) => editColoring({ color_offset: v })}
+            />
+            <SliderField
+              label={t('pstu.contrast')}
+              value={coloring.contrast}
+              min={0.1}
+              max={10}
+              sliderMax={4}
+              step={0.01}
+              onChange={(v) => editColoring({ contrast: v })}
+            />
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] text-ff-dim">{t('pstu.invert')}</span>
-              <Toggle checked={coloring.invert} label={t('pstu.invert')} onChange={(v) => editColoring({ invert: v })} />
+              <Toggle
+                checked={coloring.invert}
+                label={t('pstu.invert')}
+                onChange={(v) => editColoring({ invert: v })}
+              />
             </div>
             <Field label={t('pstu.interior')}>
-              <HexColorInput value={coloring.interior_color} onChange={(c) => editColoring({ interior_color: c })} ariaLabel={t('pstu.interior')} />
+              <HexColorInput
+                value={coloring.interior_color}
+                onChange={(c) => editColoring({ interior_color: c })}
+                ariaLabel={t('pstu.interior')}
+              />
             </Field>
           </section>
 
           <section className="space-y-2 px-2.5 py-2.5">
             <SectionTitle>{t('pstu.library')}</SectionTitle>
             <Field label={t('pstu.name')}>
-              <TextInput value={name} maxLength={80} onChange={(e) => {
-                setName(e.target.value);
-                setTouched(true);
-              }} aria-invalid={!nameOk} />
+              <TextInput
+                value={name}
+                maxLength={80}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setTouched(true);
+                }}
+                aria-invalid={!nameOk}
+              />
             </Field>
             {!nameOk ? <p className="text-[10.5px] text-ff-err">{t('pstu.nameRequired')}</p> : null}
-            <Button variant="outline" className="w-full" icon={Save} disabled={!nameOk || busy} title={nameOk ? undefined : t('pstu.nameRequired')} onClick={() => void save(true)}>
+            <Button
+              variant="outline"
+              className="w-full"
+              icon={Save}
+              disabled={!nameOk || busy}
+              title={nameOk ? undefined : t('pstu.nameRequired')}
+              onClick={() => void save(true)}
+            >
               {t('pstu.saveNew')}
             </Button>
             {canUpdate ? (
-              <Button variant="subtle" className="w-full" icon={Save} disabled={!nameOk || busy} title={t('pstu.updateHint')} onClick={() => void save(false)}>
-                {t('pstu.update', { name: source ? label(source.name) : '' })}
+              <Button
+                variant="subtle"
+                className="w-full"
+                icon={Save}
+                disabled={!nameOk || busy}
+                title={t('pstu.updateHint')}
+                onClick={() => void save(false)}
+              >
+                {t('pstu.update', { name: label(source.name) })}
               </Button>
             ) : null}
             <p className="text-[10px] leading-relaxed text-ff-mute">{t('pstu.serverValidates')}</p>
@@ -450,28 +641,75 @@ export default function PaletteStudio() {
 
 // ------------------------------------------------------------------ pieces
 
-function PaletteRow({ p, active, inProject, onLoad, onDelete }: {
-  p: PaletteSpec; active: boolean; inProject: boolean; onLoad: () => void; onDelete?: () => void;
+function PaletteRow({
+  p,
+  active,
+  inProject,
+  onLoad,
+  onDelete
+}: {
+  p: PaletteSpec;
+  active: boolean;
+  inProject: boolean;
+  onLoad: () => void;
+  onDelete?: () => void;
 }) {
   const { t, label } = useFF();
   return (
-    <div className={cn('group flex items-stretch border-b border-ff-line/60', active ? 'bg-ff-accent/10' : 'hover:bg-ff-raise')}>
-      <button type="button" onClick={onLoad} title={t('pstu.loadPalette', { name: label(p.name) })} className="min-w-0 flex-1 px-2 py-1.5 text-left">
+    <div
+      className={cn(
+        'group flex items-stretch border-b border-ff-line/60',
+        active ? 'bg-ff-accent/10' : 'hover:bg-ff-raise'
+      )}
+    >
+      <button
+        type="button"
+        onClick={onLoad}
+        title={t('pstu.loadPalette', { name: label(p.name) })}
+        className="min-w-0 flex-1 px-2 py-1.5 text-left"
+      >
         <span className="mb-1 flex items-center justify-between gap-1">
-          <span className={cn('truncate text-[11px]', active ? 'text-ff-ink' : 'text-ff-dim group-hover:text-ff-ink')}>{label(p.name)}</span>
-          {inProject ? <span className="shrink-0 text-[9px] uppercase tracking-[0.06em] text-ff-ok">{t('pstu.inProject')}</span> : null}
+          <span className={cn('truncate text-[11px]', active ? 'text-ff-ink' : 'text-ff-dim group-hover:text-ff-ink')}>
+            {label(p.name)}
+          </span>
+          {inProject ? (
+            <span className="shrink-0 text-[9px] uppercase tracking-[0.06em] text-ff-ok">{t('pstu.inProject')}</span>
+          ) : null}
         </span>
-        <span className="block h-3.5 w-full border border-ff-line" style={{ background: gradientCss(p.stops, p.interpolation || 'linear') }} />
+        <span
+          className="block h-3.5 w-full border border-ff-line"
+          style={{ background: gradientCss(p.stops, p.interpolation || 'linear') }}
+        />
       </button>
       {onDelete ? (
-        <IconButton icon={Trash2} label={t('common.delete')} onClick={onDelete} className="my-auto mr-1 shrink-0 hover:text-ff-err" size={12} />
+        <IconButton
+          icon={Trash2}
+          label={t('common.delete')}
+          onClick={onDelete}
+          className="my-auto mr-1 shrink-0 hover:text-ff-err"
+          size={12}
+        />
       ) : null}
     </div>
   );
 }
 
-function StopEditor({ stop, canDelete, canAdd, onColor, onPos, onDelete, onAdd }: {
-  stop: Stop; canDelete: boolean; canAdd: boolean; onColor: (c: string) => void; onPos: (p: number) => void; onDelete: () => void; onAdd: () => void;
+function StopEditor({
+  stop,
+  canDelete,
+  canAdd,
+  onColor,
+  onPos,
+  onDelete,
+  onAdd
+}: {
+  stop: Stop;
+  canDelete: boolean;
+  canAdd: boolean;
+  onColor: (c: string) => void;
+  onPos: (p: number) => void;
+  onDelete: () => void;
+  onAdd: () => void;
 }) {
   const { t } = useFF();
   return (
@@ -480,13 +718,35 @@ function StopEditor({ stop, canDelete, canAdd, onColor, onPos, onDelete, onAdd }
         <HexColorInput value={stop.color} onChange={onColor} ariaLabel={t('pstu.color')} />
       </Field>
       <Field label={t('pstu.position')} hint={`${(stop.pos * 100).toFixed(1)}%`}>
-        <NumberInput value={stop.pos} min={0} max={1} step={0.01} onChange={(v) => onPos(roundPos(v))} ariaLabel={t('pstu.position')} />
+        <NumberInput
+          value={stop.pos}
+          min={0}
+          max={1}
+          step={0.01}
+          onChange={(v) => onPos(roundPos(v))}
+          ariaLabel={t('pstu.position')}
+        />
       </Field>
       <div className="flex gap-1.5">
-        <Button size="xs" icon={Plus} className="flex-1" disabled={!canAdd} title={canAdd ? t('pstu.addStopHint') : t('pstu.maxStops', { max: MAX_STOPS })} onClick={onAdd}>
+        <Button
+          size="xs"
+          icon={Plus}
+          className="flex-1"
+          disabled={!canAdd}
+          title={canAdd ? t('pstu.addStopHint') : t('pstu.maxStops', { max: MAX_STOPS })}
+          onClick={onAdd}
+        >
           {t('pstu.addStop')}
         </Button>
-        <Button size="xs" variant="danger" icon={Trash2} className="flex-1" disabled={!canDelete} title={canDelete ? undefined : t('pstu.minStops')} onClick={onDelete}>
+        <Button
+          size="xs"
+          variant="danger"
+          icon={Trash2}
+          className="flex-1"
+          disabled={!canDelete}
+          title={canDelete ? undefined : t('pstu.minStops')}
+          onClick={onDelete}
+        >
           {t('pstu.deleteStop')}
         </Button>
       </div>
@@ -495,7 +755,15 @@ function StopEditor({ stop, canDelete, canAdd, onColor, onPos, onDelete, onAdd }
 }
 
 /** Native colour picker + validated hex text field. */
-function HexColorInput({ value, onChange, ariaLabel }: { value: string; onChange: (c: string) => void; ariaLabel: string }) {
+function HexColorInput({
+  value,
+  onChange,
+  ariaLabel
+}: {
+  value: string;
+  onChange: (c: string) => void;
+  ariaLabel: string;
+}) {
   const { t } = useFF();
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
@@ -532,15 +800,38 @@ function HexColorInput({ value, onChange, ariaLabel }: { value: string; onChange
 }
 
 /** Slider over a convenient range + exact numeric input over the full server range. */
-function SliderField({ label, value, min, max, sliderMin, sliderMax, step, onChange }: {
-  label: string; value: number; min: number; max: number; sliderMin?: number; sliderMax?: number; step: number; onChange: (v: number) => void;
+function SliderField({
+  label,
+  value,
+  min,
+  max,
+  sliderMin,
+  sliderMax,
+  step,
+  onChange
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  sliderMin?: number;
+  sliderMax?: number;
+  step: number;
+  onChange: (v: number) => void;
 }) {
   const lo = sliderMin ?? min;
   const hi = sliderMax ?? max;
   return (
     <Field label={label}>
       <div className="grid grid-cols-[1fr_72px] items-center gap-1.5">
-        <Slider label={label} value={Math.min(hi, Math.max(lo, value))} min={lo} max={hi} step={step} onChange={(v) => onChange(+v.toFixed(4))} />
+        <Slider
+          label={label}
+          value={Math.min(hi, Math.max(lo, value))}
+          min={lo}
+          max={hi}
+          step={step}
+          onChange={(v) => onChange(+v.toFixed(4))}
+        />
         <NumberInput value={value} min={min} max={max} step={step} onChange={onChange} ariaLabel={label} />
       </div>
     </Field>

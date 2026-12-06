@@ -67,8 +67,19 @@ export type JobResult = ResolutionResult | SensitivityResult | CompareResult;
 
 /** Parameters accepted by the backend sensitivity analysis (backend/research/experiments.py NUMERIC_PARAMS). */
 export const SENSITIVITY_PARAMS = [
-  'max_iter', 'escape_radius', 'power', 'c_re', 'c_im', 'phoenix_re', 'phoenix_im',
-  'newton_degree', 'relax_re', 'relax_im', 'depth', 'points', 'span'
+  'max_iter',
+  'escape_radius',
+  'power',
+  'c_re',
+  'c_im',
+  'phoenix_re',
+  'phoenix_im',
+  'newton_degree',
+  'relax_re',
+  'relax_im',
+  'depth',
+  'points',
+  'span'
 ] as const;
 export type SensitivityParam = (typeof SENSITIVITY_PARAMS)[number];
 export const INTEGER_PARAMS = new Set<string>(['max_iter', 'newton_degree', 'depth', 'points']);
@@ -246,13 +257,27 @@ export function measureCsvMeta(r: MeasureResult, config: Record<string, unknown>
 export function jobCsvRows(r: JobResult): Record<string, unknown>[] {
   if (r.kind === 'compare') {
     return r.rows.map((x) => ({
-      label: x.label, fractal: x.fractal, target: x.target, dimension: x.dimension, ci_low: x.ci_low, ci_high: x.ci_high,
-      r_squared: x.r_squared, fill_fraction: x.fill_fraction, reference: x.reference
+      label: x.label,
+      fractal: x.fractal,
+      target: x.target,
+      dimension: x.dimension,
+      ci_low: x.ci_low,
+      ci_high: x.ci_high,
+      r_squared: x.r_squared,
+      fill_fraction: x.fill_fraction,
+      reference: x.reference
     }));
   }
   if (r.kind === 'sensitivity') {
-    return r.rows.map((x) => ({ [r.parameter]: x.value, dimension: x.dimension, ci_low: x.ci_low, ci_high: x.ci_high,
-      r_squared: x.r_squared, fill_fraction: x.fill_fraction, error: x.error }));
+    return r.rows.map((x) => ({
+      [r.parameter]: x.value,
+      dimension: x.dimension,
+      ci_low: x.ci_low,
+      ci_high: x.ci_high,
+      r_squared: x.r_squared,
+      fill_fraction: x.fill_fraction,
+      error: x.error
+    }));
   }
   return r.rows.map((x) => ({ ...x }));
 }
@@ -268,16 +293,26 @@ export interface ReproReport {
 }
 
 /** Compare two measurement results bit-for-bit (dimension, box counts, fit flags, config hash). */
-export function compareMeasure(a: Pick<MeasureResult, 'dimension' | 'rows' | 'config_hash'>,
-  b: Pick<MeasureResult, 'dimension' | 'rows' | 'config_hash'>): ReproReport {
+export function compareMeasure(
+  a: Pick<MeasureResult, 'dimension' | 'rows' | 'config_hash'>,
+  b: Pick<MeasureResult, 'dimension' | 'rows' | 'config_hash'>
+): ReproReport {
   const sameDimension = a.dimension === b.dimension;
-  const deltaDimension = Number.isFinite(a.dimension) && Number.isFinite(b.dimension) ? b.dimension - a.dimension : null;
-  const ra = a.rows || [];
-  const rb = b.rows || [];
-  const sameRows = ra.length === rb.length && ra.every((r, i) =>
-    r.box_size === rb[i].box_size && r.count === rb[i].count && r.used_in_fit === rb[i].used_in_fit);
+  const deltaDimension =
+    Number.isFinite(a.dimension) && Number.isFinite(b.dimension) ? b.dimension - a.dimension : null;
+  const ra = a.rows;
+  const rb = b.rows;
+  const sameRows =
+    ra.length === rb.length &&
+    ra.every((r, i) => r.box_size === rb[i].box_size && r.count === rb[i].count && r.used_in_fit === rb[i].used_in_fit);
   const sameHash = a.config_hash && b.config_hash ? a.config_hash === b.config_hash : null;
-  return { sameDimension, deltaDimension, sameRows, sameHash, identical: sameDimension && sameRows && sameHash !== false };
+  return {
+    sameDimension,
+    deltaDimension,
+    sameRows,
+    sameHash,
+    identical: sameDimension && sameRows && sameHash !== false
+  };
 }
 
 /** Dimension series of a job result (for reproducibility checks of studies). */
@@ -302,7 +337,7 @@ export function compareJob(a: JobResult, b: JobResult): ReproReport {
 
 /** Drop heavy image payloads before a result is stored in the project file. */
 export function stripImages<T>(value: T): T {
-  if (Array.isArray(value)) return value.map((v) => stripImages(v)) as unknown as T;
+  if (Array.isArray(value)) return (value as unknown[]).map((v) => stripImages(v)) as T;
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {

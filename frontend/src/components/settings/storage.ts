@@ -7,7 +7,7 @@ export function ownedKeys(storage: Storage): string[] {
   const out: string[] = [];
   for (let i = 0; i < storage.length; i += 1) {
     const k = storage.key(i);
-    if (k && k.startsWith(PREFIX)) out.push(k);
+    if (k?.startsWith(PREFIX)) out.push(k);
   }
   return out.sort();
 }
@@ -31,7 +31,11 @@ export const EXPORT_PRESETS: { label: string; w: number; h: number }[] = [
 ];
 
 /** Whether an export size fits the server limits (null limits = unknown, accept). */
-export function exportFits(w: number, h: number, limits?: { max_export_pixels: number; max_side: number } | null): boolean {
+export function exportFits(
+  w: number,
+  h: number,
+  limits?: { max_export_pixels: number; max_side: number } | null
+): boolean {
   if (!Number.isInteger(w) || !Number.isInteger(h) || w < 16 || h < 16) return false;
   if (!limits) return true;
   return w <= limits.max_side && h <= limits.max_side && w * h <= limits.max_export_pixels;

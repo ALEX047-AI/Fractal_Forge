@@ -13,14 +13,19 @@ const sources = {
 
 const dynamicKeys = [
   ...['set', 'boundary', 'exterior'].flatMap((x) => [`research.target.${x}`, `research.target.${x}.help`]),
-  ...['measure', 'image', 'batch', 'studies', 'resolution', 'sensitivity', 'compare', 'validation', 'experiments'].map((x) => `research.tab.${x}`),
+  ...['measure', 'image', 'batch', 'studies', 'resolution', 'sensitivity', 'compare', 'validation', 'experiments'].map(
+    (x) => `research.tab.${x}`
+  ),
   ...['measure', 'image', 'resolution', 'sensitivity', 'compare', 'other'].map((x) => `research.exp.kind.${x}`),
   ...['queued', 'running', 'completed', 'failed', 'cancelled'].map((x) => `job.${x}`),
   ...SORT_KEYS.map((k) => `discovery.metric.${k}`),
   ...[...WEIGHT_KEYS, 'score', 'inside_fraction', 'dimension_raw'].map((k) => `discovery.metric.${k}.help`),
   ...['random', 'evolution'].flatMap((s) => [`discovery.strategy.${s}`, `discovery.strategy.${s}.help`]),
-  'discovery.space.range', 'discovery.space.logPositive',
-  ...['fewScales', 'lowR2', 'filled', 'lowRes', 'escapeSet', 'precision', 'image', 'belowRes', 'isolated', 'jpeg'].map((k) => `research.warn.${k}`),
+  'discovery.space.range',
+  'discovery.space.logPositive',
+  ...['fewScales', 'lowR2', 'filled', 'lowRes', 'escapeSet', 'precision', 'image', 'belowRes', 'isolated', 'jpeg'].map(
+    (k) => `research.warn.${k}`
+  ),
   ...['type', 'size', 'empty', 'count', 'duplicate'].map((k) => `research.batch.reject.${k}`)
 ];
 

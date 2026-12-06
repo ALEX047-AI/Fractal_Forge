@@ -2,6 +2,7 @@
  * Minimal WebGL ray-marching renderer. Isolated from React so the rest of the
  * Studio (and the unit tests, which run in jsdom without WebGL) do not depend on it.
  */
+import { errorText } from '../../api/client';
 import { SHADER_UNIFORMS, shaderSources } from './shaders';
 import type { UniformSet } from './uniforms';
 
@@ -44,17 +45,24 @@ export class RayMarcher {
 
   /** Create a renderer on `canvas`: WebGL2 first, WebGL1 as fallback. */
   static create(canvas: HTMLCanvasElement): { marcher: RayMarcher } | { failure: GLFailure } {
-    const attrs: WebGLContextAttributes = { antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+    const attrs: WebGLContextAttributes = {
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    };
     let gl: GL | null = null;
     let api: GLApi = 'webgl2';
     try {
-      gl = canvas.getContext('webgl2', attrs) as WebGL2RenderingContext | null;
+      gl = canvas.getContext('webgl2', attrs);
       if (!gl) {
         api = 'webgl1';
-        gl = (canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs)) as WebGLRenderingContext | null;
+        gl = (canvas.getContext('webgl', attrs) ||
+          canvas.getContext('experimental-webgl', attrs)) as WebGLRenderingContext | null;
       }
     } catch (e) {
-      return { failure: { reason: 'unsupported', log: String((e as Error)?.message || e) } };
+      return { failure: { reason: 'unsupported', log: errorText(e) } };
     }
     if (!gl) return { failure: { reason: 'unsupported', log: 'getContext("webgl2"/"webgl") returned null' } };
 
@@ -63,7 +71,8 @@ export class RayMarcher {
     if (!vs.shader) return { failure: { reason: 'compile', log: `vertex: ${vs.log}` } };
     const fs = compile(gl, gl.FRAGMENT_SHADER, src.fragment);
     if (!fs.shader) return { failure: { reason: 'compile', log: `fragment: ${fs.log}` } };
-    const program = gl.createProgram();
+    // null when the context is lost (the DOM typings do not say so)
+    const program = gl.createProgram() as WebGLProgram | null;
     if (!program) return { failure: { reason: 'link', log: 'createProgram returned null' } };
     gl.attachShader(program, vs.shader);
     gl.attachShader(program, fs.shader);
@@ -116,12 +125,23 @@ export class RayMarcher {
       const l = this.loc[name];
       if (!l) continue; // optimised away by the compiler
       switch (u.type) {
-        case '1f': gl.uniform1f(l, u.value); break;
-        case '1i': gl.uniform1i(l, u.value); break;
-        case '3f': gl.uniform3f(l, u.value[0], u.value[1], u.value[2]); break;
-        case '1fv': gl.uniform1fv(l, u.value); break;
-        case '3fv': gl.uniform3fv(l, u.value); break;
-        default: break;
+        case '1f':
+          gl.uniform1f(l, u.value);
+          break;
+        case '1i':
+          gl.uniform1i(l, u.value);
+          break;
+        case '3f':
+          gl.uniform3f(l, u.value[0], u.value[1], u.value[2]);
+          break;
+        case '1fv':
+          gl.uniform1fv(l, u.value);
+          break;
+        case '3fv':
+          gl.uniform3fv(l, u.value);
+          break;
+        default:
+          break;
       }
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);

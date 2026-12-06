@@ -2,7 +2,7 @@
  * Typed client for the Inverse Fractal Design API (docs/INVERSE_API_CONTRACT.md).
  * Masks travel as greyscale PNG data URLs; a pixel is inside when its value is > 127.
  */
-import { ApiError, errorMessage } from './client';
+import { jsonInit, request } from './client';
 import type { FractalParams, Job } from './types';
 
 export type Pair = [string, string];
@@ -109,6 +109,13 @@ export interface TracePoint {
   best_loss: number;
 }
 
+/** Explanatory note in both languages (`notes_i18n` entries, see docs/INVERSE_API_CONTRACT.md). */
+export interface LocalizedNote {
+  code: string;
+  params: Record<string, unknown>;
+  text: { ru: string; en: string };
+}
+
 export interface InverseResult {
   candidates: InverseCandidate[];
   baseline: InverseBaseline | null;
@@ -121,8 +128,11 @@ export interface InverseResult {
   families: string[];
   engine: string;
   reachable: boolean;
+  /** Russian texts; kept for results saved by older versions */
   notes: string[];
+  notes_i18n?: LocalizedNote[];
   ambiguity: string | null;
+  ambiguity_i18n?: { parts: LocalizedNote[]; text: { ru: string; en: string } } | null;
   output_resolution?: number;
   align?: string;
   budget?: number;
@@ -245,6 +255,7 @@ export interface DiscoverResult {
   best: string | null;
   equivalent: string[];
   notes: string[];
+  notes_i18n?: LocalizedNote[];
   complexity_weight: number;
   tolerance: number;
   seed: number;
@@ -261,27 +272,8 @@ export interface BenchmarkResult {
 
 // ------------------------------------------------------------------ transport
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, init);
-  if (!res.ok) {
-    let body: unknown = null;
-    try {
-      body = await res.json();
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(errorMessage(body, res.status), res.status);
-  }
-  const type = res.headers.get('content-type') || '';
-  return (type.includes('application/json') ? res.json() : res.text()) as Promise<T>;
-}
-
-const post = (body: unknown, signal?: AbortSignal): RequestInit => ({
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(body),
-  signal
-});
+const call = request;
+const post = (body: unknown, signal?: AbortSignal): RequestInit => jsonInit(body, signal);
 
 const BASE = '/api/inverse';
 
@@ -289,8 +281,11 @@ export const inverseApi = {
   catalog: (signal?: AbortSignal) => call<InverseCatalog>(`${BASE}/catalog`, { signal }),
   maskFromParams: (params: Partial<FractalParams>, width: number, height: number, signal?: AbortSignal) =>
     call<MaskResponse>(`${BASE}/mask/from-params`, post({ params, width, height }, signal)),
-  maskFromImage: (file: Blob, opts: { width: number; height: number; mode: 'otsu' | 'threshold'; threshold: number; invert: boolean },
-    signal?: AbortSignal) => {
+  maskFromImage: (
+    file: Blob,
+    opts: { width: number; height: number; mode: 'otsu' | 'threshold'; threshold: number; invert: boolean },
+    signal?: AbortSignal
+  ) => {
     const form = new FormData();
     form.append('file', file);
     form.append('width', String(opts.width));
@@ -300,13 +295,23 @@ export const inverseApi = {
     form.append('invert', String(opts.invert));
     return call<MaskResponse>(`${BASE}/mask/from-image`, { method: 'POST', body: form, signal });
   },
-  evaluate: (body: { target: string; roi?: string | null; protected?: string | null; view: InverseView; params: Partial<FractalParams>;
-    weights?: InverseWeights }, signal?: AbortSignal) => call<EvaluateResponse>(`${BASE}/evaluate`, post(body, signal)),
+  evaluate: (
+    body: {
+      target: string;
+      roi?: string | null;
+      protected?: string | null;
+      view: InverseView;
+      params: Partial<FractalParams>;
+      weights?: InverseWeights;
+    },
+    signal?: AbortSignal
+  ) => call<EvaluateResponse>(`${BASE}/evaluate`, post(body, signal)),
   job: (body: InverseJobBody) => call<Job>(`${BASE}/jobs`, post(body)),
   experiments: () => call<ExperimentSummary[]>(`${BASE}/experiments`),
   experiment: (id: string) => call<ExperimentDoc>(`${BASE}/experiments/${encodeURIComponent(id)}`),
   saveExperiment: (doc: ExperimentDoc) => call<ExperimentSummary>(`${BASE}/experiments`, post(doc)),
-  deleteExperiment: (id: string) => call<unknown>(`${BASE}/experiments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deleteExperiment: (id: string) =>
+    call<unknown>(`${BASE}/experiments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   experimentCsvUrl: (id: string) => `${BASE}/experiments/${encodeURIComponent(id)}/csv`,
   discoverJob: (body: DiscoverBody) => call<Job>(`${BASE}/discover/jobs`, post(body)),
   benchmarkJob: (quick: boolean) => call<Job>(`${BASE}/benchmarks/jobs`, post({ quick }))

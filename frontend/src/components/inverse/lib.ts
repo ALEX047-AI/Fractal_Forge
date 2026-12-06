@@ -1,13 +1,26 @@
 /** Pure helpers of the Inverse Fractal Design workspace (unit-tested). */
 import type {
-  InverseCandidate, InverseCatalog, InverseJobBody, InverseResult, InverseSettings, InverseView, InverseWeights, TracePoint
+  InverseCandidate,
+  InverseCatalog,
+  InverseJobBody,
+  InverseResult,
+  InverseSettings,
+  InverseView,
+  InverseWeights,
+  LocalizedNote,
+  TracePoint
 } from '../../api/inverse';
 
 export const EDIT_RESOLUTIONS = [128, 192, 256] as const;
 export const SEARCH_RESOLUTIONS = [48, 64, 96, 128, 160] as const;
 export const WEIGHT_KEYS: (keyof InverseWeights)[] = ['roi', 'protected', 'global', 'complexity'];
 export const WEIGHT_MAX: Record<keyof InverseWeights, number> = { roi: 10, protected: 10, global: 5, complexity: 0.2 };
-export const WEIGHT_STEP: Record<keyof InverseWeights, number> = { roi: 0.1, protected: 0.1, global: 0.1, complexity: 0.005 };
+export const WEIGHT_STEP: Record<keyof InverseWeights, number> = {
+  roi: 0.1,
+  protected: 0.1,
+  global: 0.1,
+  complexity: 0.005
+};
 
 export interface JuliaPreset {
   id: string;
@@ -23,25 +36,42 @@ export const JULIA_PRESETS: JuliaPreset[] = [
 export const PRESET_VIEW: InverseView = { center_x: 0, center_y: 0, span: 3.2, rotation: 0 };
 
 export const DEFAULT_SETTINGS: InverseSettings = {
-  families: ['julia'], method: 'multilevel', budget: 1500, seed: 42, resolution: 96,
-  weights: { roi: 4, protected: 4, global: 1, complexity: 0.01 }, align: 'none', top_k: 6,
-  local: false, local_radius: 0.1, max_iter: 200, escape_radius: 4, edit_resolution: 192
+  families: ['julia'],
+  method: 'multilevel',
+  budget: 1500,
+  seed: 42,
+  resolution: 96,
+  weights: { roi: 4, protected: 4, global: 1, complexity: 0.01 },
+  align: 'none',
+  top_k: 6,
+  local: false,
+  local_radius: 0.1,
+  max_iter: 200,
+  escape_radius: 4,
+  edit_resolution: 192
 };
 
 /** Merge catalogue defaults over the built-in defaults (unknown / invalid fields are ignored). */
-export function settingsFromCatalog(cat: InverseCatalog | null, base: InverseSettings = DEFAULT_SETTINGS): InverseSettings {
+export function settingsFromCatalog(
+  cat: InverseCatalog | null,
+  base: InverseSettings = DEFAULT_SETTINGS
+): InverseSettings {
   if (!cat) return base;
   const d = cat.defaults;
   const ids = new Set(cat.families.map((f) => f.id));
-  const fams = (d.families || []).filter((f) => ids.has(f));
+  const fams = d.families.filter((f) => ids.has(f));
   return {
     ...base,
-    families: fams.length ? fams : base.families.filter((f) => ids.has(f)).length ? base.families.filter((f) => ids.has(f)) : cat.families.slice(0, 1).map((f) => f.id),
+    families: fams.length
+      ? fams
+      : base.families.filter((f) => ids.has(f)).length
+        ? base.families.filter((f) => ids.has(f))
+        : cat.families.slice(0, 1).map((f) => f.id),
     method: cat.methods.includes(d.method) ? d.method : cat.methods[0] || base.method,
     budget: Number.isFinite(d.budget) ? d.budget : base.budget,
     seed: Number.isFinite(d.seed) ? d.seed : base.seed,
     resolution: Number.isFinite(d.resolution) ? d.resolution : base.resolution,
-    weights: { ...base.weights, ...(d.weights || {}) },
+    weights: { ...base.weights, ...d.weights },
     align: d.align === 'similarity' ? 'similarity' : 'none',
     top_k: Number.isFinite(d.top_k) ? d.top_k : base.top_k
   };
@@ -75,7 +105,11 @@ export function freeValue(params: Record<string, unknown>, name: string): number
  * Start point of a local search: the current values of every free parameter of the
  * selected families (the backend centres each family's box on the values it knows).
  */
-export function startPoint(cat: InverseCatalog | null, families: string[], params: Record<string, unknown>): Record<string, number> | null {
+export function startPoint(
+  cat: InverseCatalog | null,
+  families: string[],
+  params: Record<string, unknown>
+): Record<string, number> | null {
   if (!cat) return null;
   const out: Record<string, number> = {};
   for (const f of cat.families) {
@@ -88,8 +122,12 @@ export function startPoint(cat: InverseCatalog | null, families: string[], param
   return Object.keys(out).length ? out : null;
 }
 
-export function buildJobBody(s: InverseSettings, layers: EncodedLayers, view: InverseView,
-  start: Record<string, number> | null): InverseJobBody {
+export function buildJobBody(
+  s: InverseSettings,
+  layers: EncodedLayers,
+  view: InverseView,
+  start: Record<string, number> | null
+): InverseJobBody {
   const local = s.local && start !== null;
   return {
     target: layers.target,
@@ -127,16 +165,29 @@ export const SORT_KEYS: SortKey[] = ['loss', 'iou', 'dice', 'ssim', 'boundary', 
 
 function sortValue(c: InverseCandidate, k: SortKey): number | null {
   switch (k) {
-    case 'loss': return c.loss;
-    case 'iou': return c.metrics.iou;
-    case 'dice': return c.metrics.dice;
-    case 'ssim': return c.metrics.ssim;
-    case 'boundary': return c.metrics.boundary_mean_px;
-    case 'complexity': return c.complexity;
+    case 'loss':
+      return c.loss;
+    case 'iou':
+      return c.metrics.iou;
+    case 'dice':
+      return c.metrics.dice;
+    case 'ssim':
+      return c.metrics.ssim;
+    case 'boundary':
+      return c.metrics.boundary_mean_px;
+    case 'complexity':
+      return c.complexity;
   }
 }
 /** Natural direction: higher is better for overlap metrics, lower for errors. */
-export const HIGHER_BETTER: Record<SortKey, boolean> = { loss: false, iou: true, dice: true, ssim: true, boundary: false, complexity: false };
+export const HIGHER_BETTER: Record<SortKey, boolean> = {
+  loss: false,
+  iou: true,
+  dice: true,
+  ssim: true,
+  boundary: false,
+  complexity: false
+};
 
 /** Sort best-first by a metric; nulls / NaN last, ties broken by backend rank. */
 export function sortCandidates(list: InverseCandidate[], key: SortKey): InverseCandidate[] {
@@ -147,7 +198,7 @@ export function sortCandidates(list: InverseCandidate[], key: SortKey): InverseC
     const na = va === null || !Number.isFinite(va);
     const nb = vb === null || !Number.isFinite(vb);
     if (na !== nb) return na ? 1 : -1;
-    if (!na && !nb && va !== vb) return sign * ((va as number) - (vb as number));
+    if (!na && !nb && va !== vb) return sign * (va - vb);
     return a.rank - b.rank;
   });
 }
@@ -164,7 +215,9 @@ export function fmtPct(v: number | null | undefined, digits = 1): string {
 }
 
 export function fmtFree(free: Record<string, number>, digits = 5): string {
-  return Object.entries(free).map(([k, v]) => `${k} = ${Number.isFinite(v) ? v.toFixed(digits) : String(v)}`).join(', ');
+  return Object.entries(free)
+    .map(([k, v]) => `${k} = ${Number.isFinite(v) ? v.toFixed(digits) : String(v)}`)
+    .join(', ');
 }
 
 /** Relative improvement of `best` over `baseline` loss (positive = better than the baseline). */
@@ -176,7 +229,9 @@ export function improvement(best: number | null | undefined, baseline: number | 
 
 /** Trace sanitised for plotting: finite, sorted by evaluations, best-so-far monotone. */
 export function cleanTrace(trace: TracePoint[] | null | undefined): TracePoint[] {
-  const pts = (trace || []).filter((p) => Number.isFinite(p.evals) && Number.isFinite(p.best_loss)).sort((a, b) => a.evals - b.evals);
+  const pts = (trace || [])
+    .filter((p) => Number.isFinite(p.evals) && Number.isFinite(p.best_loss))
+    .sort((a, b) => a.evals - b.evals);
   let best = Infinity;
   return pts.map((p) => {
     best = Math.min(best, p.best_loss);
@@ -187,8 +242,16 @@ export function cleanTrace(trace: TracePoint[] | null | undefined): TracePoint[]
 // ------------------------------------------------------------------ export
 
 const METRIC_COLUMNS = [
-  'iou', 'dice', 'pixel_accuracy', 'normalized_error', 'boundary_mean_px', 'boundary_hd95_px', 'ssim',
-  'roi_error', 'outside_error', 'protected_error'
+  'iou',
+  'dice',
+  'pixel_accuracy',
+  'normalized_error',
+  'boundary_mean_px',
+  'boundary_hd95_px',
+  'ssim',
+  'roi_error',
+  'outside_error',
+  'protected_error'
 ] as const;
 
 export function csvCell(v: unknown): string {
@@ -204,44 +267,81 @@ export function csvCell(v: unknown): string {
 /** CSV of the candidate list (one row per candidate, free params as columns). */
 export function candidatesCsv(list: InverseCandidate[]): string {
   const freeKeys: string[] = [];
-  for (const c of list) for (const k of Object.keys(c.free || {})) if (!freeKeys.includes(k)) freeKeys.push(k);
+  for (const c of list) for (const k of Object.keys(c.free)) if (!freeKeys.includes(k)) freeKeys.push(k);
   const header = ['rank', 'family', 'formula', ...freeKeys, 'loss', ...METRIC_COLUMNS, 'complexity', 'ambiguous_with'];
   const rows = list.map((c) => [
-    c.rank, c.family, c.formula, ...freeKeys.map((k) => c.free?.[k]), c.loss,
-    ...METRIC_COLUMNS.map((m) => c.metrics[m]), c.complexity, c.ambiguous_with || []
+    c.rank,
+    c.family,
+    c.formula,
+    ...freeKeys.map((k) => c.free[k]),
+    c.loss,
+    ...METRIC_COLUMNS.map((m) => c.metrics[m]),
+    c.complexity,
+    c.ambiguous_with
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-export function experimentJson(name: string, layers: EncodedLayers, view: InverseView, settings: InverseSettings,
-  result: InverseResult | null): string {
-  return JSON.stringify({
-    schema: 'fractalforge.inverse-experiment.v1', name, exported: new Date().toISOString(),
-    target: layers.target, roi: layers.roi, protected: layers.protected, view, settings, result
-  }, null, 2);
+export function experimentJson(
+  name: string,
+  layers: EncodedLayers,
+  view: InverseView,
+  settings: InverseSettings,
+  result: InverseResult | null
+): string {
+  return JSON.stringify(
+    {
+      schema: 'fractalforge.inverse-experiment.v1',
+      name,
+      exported: new Date().toISOString(),
+      target: layers.target,
+      roi: layers.roi,
+      protected: layers.protected,
+      view,
+      settings,
+      result
+    },
+    null,
+    2
+  );
 }
 
 /** Readable file-name fragment. */
 export function slugify(s: string, max = 40): string {
-  const out = s.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, max);
+  const out = s
+    .toLowerCase()
+    .replace(/[^a-z0-9а-яё]+/gi, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, max);
   return out || 'inverse';
 }
 
 /** Restore settings from a stored experiment (tolerant to missing / foreign fields). */
 export function restoreSettings(raw: unknown, base: InverseSettings = DEFAULT_SETTINGS): InverseSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const num = (k: keyof InverseSettings) => (typeof r[k] === 'number' && Number.isFinite(r[k]) ? (r[k] as number) : (base[k] as number));
+  const num = (k: keyof InverseSettings) =>
+    typeof r[k] === 'number' && Number.isFinite(r[k]) ? r[k] : (base[k] as number);
   const w = (r.weights && typeof r.weights === 'object' ? r.weights : {}) as Record<string, unknown>;
   const weights = { ...base.weights };
-  for (const k of WEIGHT_KEYS) if (typeof w[k] === 'number' && Number.isFinite(w[k])) weights[k] = w[k] as number;
+  for (const k of WEIGHT_KEYS) if (typeof w[k] === 'number' && Number.isFinite(w[k])) weights[k] = w[k];
   return {
-    families: Array.isArray(r.families) ? (r.families as unknown[]).filter((x): x is string => typeof x === 'string') : base.families,
+    families: Array.isArray(r.families)
+      ? (r.families as unknown[]).filter((x): x is string => typeof x === 'string')
+      : base.families,
     method: typeof r.method === 'string' ? r.method : base.method,
-    budget: num('budget'), seed: num('seed'), resolution: num('resolution'), weights,
+    budget: num('budget'),
+    seed: num('seed'),
+    resolution: num('resolution'),
+    weights,
     align: r.align === 'similarity' ? 'similarity' : 'none',
-    top_k: num('top_k'), local: r.local === true, local_radius: num('local_radius'), max_iter: num('max_iter'),
+    top_k: num('top_k'),
+    local: r.local === true,
+    local_radius: num('local_radius'),
+    max_iter: num('max_iter'),
     escape_radius: num('escape_radius'),
-    edit_resolution: (EDIT_RESOLUTIONS as readonly number[]).includes(r.edit_resolution as number) ? (r.edit_resolution as number) : base.edit_resolution
+    edit_resolution: (EDIT_RESOLUTIONS as readonly number[]).includes(r.edit_resolution as number)
+      ? (r.edit_resolution as number)
+      : base.edit_resolution
   };
 }
 
@@ -249,17 +349,23 @@ export function restoreSettings(raw: unknown, base: InverseSettings = DEFAULT_SE
 export function brief(v: unknown, max = 120): string {
   const one = (x: unknown, depth: number): string => {
     if (x === null || x === undefined) return '—';
-    if (typeof x === 'number') return Number.isFinite(x) ? (Number.isInteger(x) ? String(x) : x.toPrecision(5).replace(/\.?0+$/, '')) : '—';
+    if (typeof x === 'number')
+      return Number.isFinite(x) ? (Number.isInteger(x) ? String(x) : x.toPrecision(5).replace(/\.?0+$/, '')) : '—';
     if (typeof x === 'boolean') return x ? '✓' : '✗';
     if (typeof x === 'string') return x;
-    if (Array.isArray(x)) return x.length === 2 && x.every((e) => typeof e === 'string') ? String(x[0]) : `[${x.map((e) => one(e, depth + 1)).join(', ')}]`;
+    if (Array.isArray(x))
+      return x.length === 2 && typeof x[0] === 'string' && typeof x[1] === 'string'
+        ? x[0]
+        : `[${x.map((e) => one(e, depth + 1)).join(', ')}]`;
     if (typeof x === 'object') {
       const o = x as Record<string, unknown>;
       if (typeof o.formula === 'string' && depth === 0) return o.formula;
       if (depth > 1) return '{…}';
-      return Object.entries(o).map(([k, e]) => `${k}=${one(e, depth + 1)}`).join(', ');
+      return Object.entries(o)
+        .map(([k, e]) => `${k}=${one(e, depth + 1)}`)
+        .join(', ');
     }
-    return String(x);
+    return typeof x === 'bigint' || typeof x === 'symbol' ? x.toString() : '—';
   };
   const s = one(v, 0);
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
@@ -272,4 +378,18 @@ export function fmtComplex(v: unknown, digits = 4): string {
     return `${re.toFixed(digits)} ${im < 0 ? '−' : '+'} ${Math.abs(im).toFixed(digits)}i`;
   }
   return brief(v);
+}
+
+/** Result notes in the UI language: `notes_i18n` when the server sent it, the plain `notes` otherwise. */
+export function localizedNotes(result: { notes: string[]; notes_i18n?: LocalizedNote[] }, lang: 'ru' | 'en'): string[] {
+  return result.notes_i18n?.length ? result.notes_i18n.map((n) => n.text[lang] || n.text.ru) : result.notes;
+}
+
+/** Ambiguity message in the UI language (null when the result is not ambiguous). */
+export function localizedAmbiguity(
+  result: { ambiguity: string | null; ambiguity_i18n?: { text: { ru: string; en: string } } | null },
+  lang: 'ru' | 'en'
+): string | null {
+  const text = result.ambiguity_i18n?.text;
+  return text ? text[lang] || text.ru : result.ambiguity;
 }

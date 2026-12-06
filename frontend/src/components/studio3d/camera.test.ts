@@ -1,4 +1,16 @@
-import { cameraBasis, clampCamera, dolly, dot, eyePosition, length, lightDirection, orbit, rayDirection, wrapDeg, type Vec3 } from './camera';
+import {
+  cameraBasis,
+  clampCamera,
+  dolly,
+  dot,
+  eyePosition,
+  length,
+  lightDirection,
+  orbit,
+  rayDirection,
+  wrapDeg,
+  type Vec3
+} from './camera';
 
 const close = (a: Vec3 | number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9));
 
@@ -23,13 +35,17 @@ describe('camera convention (matches backend/core/mandelbulb.py)', () => {
     expect(dot(b.right, [0, 1, 0])).toBeCloseTo(0, 12); // horizon stays level
     expect(b.up[1]).toBeGreaterThan(0);
     // forward points at the origin
-    close(b.forward, b.eye.map((v) => -v / 4));
+    close(
+      b.forward,
+      b.eye.map((v) => -v / 4)
+    );
   });
 
   it('reproduces the backend pixel rays (Camera(30, 20, 3, 45), 4×2)', () => {
     const b = cameraBasis({ yaw: 30, pitch: 20, distance: 3, fov: 45 });
     close(b.eye, [1.4095389311788624, 1.0260604299770062, 2.4413930440481213]);
-    const px = (i: number, j: number, w: number, h: number) => rayDirection(b, ((i + 0.5) / w) * 2 - 1, 1 - ((j + 0.5) / h) * 2, w / h);
+    const px = (i: number, j: number, w: number, h: number) =>
+      rayDirection(b, ((i + 0.5) / w) * 2 - 1, 1 - ((j + 0.5) / h) * 2, w / h);
     close(px(0, 0, 4, 2), [-0.872813063145634, -0.12331098811089306, -0.4722200302967363]);
     close(px(3, 0, 4, 2), [0.02745198915998622, -0.12331098811089303, -0.9919883005873986]);
     close(px(1, 1, 4, 2), [-0.5890425688501094, -0.515001259625183, -0.6227379502382515]);
@@ -68,7 +84,12 @@ describe('orbit controls', () => {
     expect(dolly(start, -1e6).distance).toBe(1.2);
   });
   it('clampCamera repairs non-finite values', () => {
-    expect(clampCamera({ yaw: NaN, pitch: 400, distance: 0, fov: 500 })).toEqual({ yaw: 30, pitch: 89, distance: 1.2, fov: 120 });
+    expect(clampCamera({ yaw: NaN, pitch: 400, distance: 0, fov: 500 })).toEqual({
+      yaw: 30,
+      pitch: 89,
+      distance: 1.2,
+      fov: 120
+    });
   });
 });
 

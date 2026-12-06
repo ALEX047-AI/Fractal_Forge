@@ -1,8 +1,25 @@
 /** TypeScript mirror of the backend contracts (backend/api/schemas.py). */
 
+/** Text the backend sends in both languages as [ru, en]; older payloads carry a single string. */
+export type LocalizedText = [string, string] | string;
+
 export type FractalId =
-  | 'mandelbrot' | 'julia' | 'burningship' | 'multibrot' | 'multijulia' | 'tricorn' | 'phoenix'
-  | 'newton' | 'lyapunov' | 'sierpinski' | 'carpet' | 'cantor' | 'koch' | 'dragon' | 'fern' | 'formula';
+  | 'mandelbrot'
+  | 'julia'
+  | 'burningship'
+  | 'multibrot'
+  | 'multijulia'
+  | 'tricorn'
+  | 'phoenix'
+  | 'newton'
+  | 'lyapunov'
+  | 'sierpinski'
+  | 'carpet'
+  | 'cantor'
+  | 'koch'
+  | 'dragon'
+  | 'fern'
+  | 'formula';
 
 export type FractalKind = 'escape' | 'newton' | 'lyapunov' | 'mask' | 'density';
 
@@ -83,7 +100,7 @@ export interface RenderStats {
 }
 
 export interface ParamSpec {
-  key: keyof FractalParams | string;
+  key: string;
   label: [string, string];
   type: 'int' | 'float' | 'bool' | 'string';
   default: number | boolean | string;
@@ -97,11 +114,12 @@ export interface FractalSpec {
   id: FractalId;
   kind: FractalKind;
   name: [string, string];
-  formula: string;
+  /** human-readable iteration rule; [ru, en] (plain string from older servers) */
+  formula: LocalizedText;
   view: { center_x: number; center_y: number; span: number; rotation?: number };
   params: ParamSpec[];
   smooth: boolean;
-  dimension?: { set?: number; boundary?: number; formula?: string; note?: string };
+  dimension?: { set?: number; boundary?: number; formula?: string; note?: LocalizedText };
 }
 
 export interface PaletteSpec {
@@ -120,13 +138,22 @@ export interface FormulaExample {
   params: Record<string, number[]>;
   c?: number[];
   escape_radius?: number;
+  /** documentation fields of the built-in library (backend/formula EXAMPLES) */
+  family?: string;
+  description?: [string, string];
+  view?: { center_x: number; center_y: number; span: number };
 }
 
 export interface Catalog {
   version: string;
   engine: string;
   fractals: FractalSpec[];
-  three_d: { id: string; name: [string, string]; params: ParamSpec[]; dimension?: { set?: number; formula?: string } }[];
+  three_d: {
+    id: string;
+    name: [string, string];
+    params: ParamSpec[];
+    dimension?: { set?: number; formula?: string };
+  }[];
   palettes: PaletteSpec[];
   color_modes: ColorMode[];
   formula: { functions: string[]; constants: string[]; variables: string[]; examples: FormulaExample[] };
@@ -135,7 +162,10 @@ export interface Catalog {
     weights: Record<string, number>;
     metrics: string[];
   };
-  research: { targets: string[]; references: { id: string; name: [string, string]; theory: number; formula: string }[] };
+  research: {
+    targets: string[];
+    references: { id: string; name: [string, string]; theory: number; formula: string }[];
+  };
   animation: { easings: string[]; formats: string[] };
   limits: {
     max_render_pixels: number;
@@ -165,7 +195,11 @@ export interface FormulaAnalysis {
   degree?: number | null;
   unused_params?: string[];
   warnings?: string[];
+  /** localised by the server according to Accept-Language */
   error?: string;
+  /** machine code of the error (backend/messages), e.g. formula_unknown_variable */
+  code?: string;
+  params?: Record<string, unknown>;
   position?: number | null;
 }
 
@@ -196,7 +230,7 @@ export interface MeasureResult {
   config_hash?: string;
   target: ResearchTarget;
   target_label?: string;
-  reference?: { value: number; formula?: string; note?: string; kind: string; deviation?: number } | null;
+  reference?: { value: number; formula?: string; note?: LocalizedText | null; kind: string; deviation?: number } | null;
   elapsed_ms?: number;
   mask_png?: string;
   mask_pixels?: number;

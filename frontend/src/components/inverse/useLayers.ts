@@ -39,16 +39,22 @@ export function useLayers(initialSize: number, limit = 60): LayersHandle {
   const get = useCallback(() => cur.current, []);
   const checkpoint = useCallback(() => stack.current.push(cur.current), []);
   const mutate = useCallback((fn: (l: Layers) => void) => fn(cur.current), []);
-  const apply = useCallback((fn: (l: Layers) => void) => {
-    stack.current.push(cur.current);
-    fn(cur.current);
-    touch();
-  }, [touch]);
-  const replace = useCallback((l: Layers, record = true) => {
-    if (record) stack.current.push(cur.current);
-    cur.current = l;
-    touch();
-  }, [touch]);
+  const apply = useCallback(
+    (fn: (l: Layers) => void) => {
+      stack.current.push(cur.current);
+      fn(cur.current);
+      touch();
+    },
+    [touch]
+  );
+  const replace = useCallback(
+    (l: Layers, record = true) => {
+      if (record) stack.current.push(cur.current);
+      cur.current = l;
+      touch();
+    },
+    [touch]
+  );
   const undo = useCallback(() => {
     const prev = stack.current.undo(cur.current);
     if (prev) {
@@ -67,9 +73,23 @@ export function useLayers(initialSize: number, limit = 60): LayersHandle {
     stack.current.clear();
     touch();
   }, [touch]);
-  return useMemo(() => ({
-    layers: cur.current, version, get, checkpoint, mutate, apply, replace, touch, undo, redo, clearHistory,
-    canUndo: stack.current.canUndo, canRedo: stack.current.canRedo, depth: stack.current.depth
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [version, get, checkpoint, mutate, apply, replace, touch, undo, redo, clearHistory]);
+  return useMemo(
+    () => ({
+      layers: cur.current,
+      version,
+      get,
+      checkpoint,
+      mutate,
+      apply,
+      replace,
+      touch,
+      undo,
+      redo,
+      clearHistory,
+      canUndo: stack.current.canUndo,
+      canRedo: stack.current.canRedo,
+      depth: stack.current.depth
+    }),
+    [version, get, checkpoint, mutate, apply, replace, touch, undo, redo, clearHistory]
+  );
 }

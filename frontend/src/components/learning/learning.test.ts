@@ -5,7 +5,16 @@ import { demoParams, invLogScale, logScale, orbitPath, precisionRatio, recursion
 describe('learning content', () => {
   it('covers the required topics', () => {
     expect(TOPICS.map((t) => t.id)).toEqual([
-      'intro', 'selfsim', 'complex', 'recursion', 'mandelbrot', 'julia', 'dimension', 'boxcount', 'numerics', 'applications'
+      'intro',
+      'selfsim',
+      'complex',
+      'recursion',
+      'mandelbrot',
+      'julia',
+      'dimension',
+      'boxcount',
+      'numerics',
+      'applications'
     ]);
   });
   it('every topic has both languages, formulas and at least one demo', () => {
@@ -34,10 +43,30 @@ describe('learning math', () => {
     expect((v.center_y + 0.5) * 8).toBeCloseTo(0.7);
   });
   it('orbitPath maps plane to screen with the imaginary axis up', () => {
-    expect(orbitPath([[0, 0], [1, 1]], { center_x: 0, center_y: 0, span: 4 }, 400, 400)).toBe('M200.0 200.0 L300.0 100.0');
+    expect(
+      orbitPath(
+        [
+          [0, 0],
+          [1, 1]
+        ],
+        { center_x: 0, center_y: 0, span: 4 },
+        400,
+        400
+      )
+    ).toBe('M200.0 200.0 L300.0 100.0');
   });
   it('orbitPath clamps divergent points', () => {
-    expect(orbitPath([[0, 0], [1e300, -1e300]], { center_x: 0, center_y: 0, span: 4 }, 100, 100)).not.toContain('e+');
+    expect(
+      orbitPath(
+        [
+          [0, 0],
+          [1e300, -1e300]
+        ],
+        { center_x: 0, center_y: 0, span: 4 },
+        100,
+        100
+      )
+    ).not.toContain('e+');
   });
   it('recursion stats follow the exact formulas', () => {
     expect(recursionStats('sierpinski', 4)).toMatchObject({ pieces: 81, scale: 1 / 16 });

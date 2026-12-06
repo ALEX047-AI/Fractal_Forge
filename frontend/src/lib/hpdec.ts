@@ -27,7 +27,8 @@ function roundDiv(n: bigint, q: bigint): bigint {
 export function parseDec(s: string, d: number): bigint {
   const t = s.trim();
   if (!HP_RE.test(t)) throw new Error(`invalid decimal: ${s}`);
-  const m = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(t)!;
+  const m = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(t);
+  if (!m) throw new Error(`invalid decimal: ${s}`);
   const neg = m[1] === '-';
   const intPart = m[2] || '0';
   const frac = m[3] || '';
@@ -63,7 +64,8 @@ export function floatToFixed(x: number, d: number): bigint {
   const expBits = (hi >>> 20) & 0x7ff;
   let mant = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
   let e: number;
-  if (expBits === 0) e = -1074; // subnormal
+  if (expBits === 0)
+    e = -1074; // subnormal
   else {
     mant |= 1n << 52n;
     e = expBits - 1075;
