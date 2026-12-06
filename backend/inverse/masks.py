@@ -5,6 +5,7 @@ Masks travel through the API as greyscale PNG data URLs (value > 127 → inside)
 Masks are always aligned with a viewport (``center_x, center_y, span, rotation``),
 so a pixel of the target corresponds to one point of the complex plane.
 """
+
 from __future__ import annotations
 
 import base64
@@ -16,22 +17,23 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 from ..config import LIMITS
+from ..core import registry
 from ..core.cancel import NEVER, CancelToken
 from ..core.compute import FractalParams, compute_field
-from ..core import registry
+from ..errors import FFError
 
 MAX_MASK_SIDE = 512
 _PREFIX = "data:image/png;base64,"
 
 # diff map colours (see docs/INVERSE_API_CONTRACT.md)
-C_BOTH = (34, 211, 238)      # cyan    — target and candidate
-C_MISSING = (217, 70, 239)   # magenta — target only
-C_EXTRA = (245, 158, 11)     # amber   — candidate only
-C_NONE = (11, 13, 18)        # graphite
+C_BOTH = (34, 211, 238)  # cyan    — target and candidate
+C_MISSING = (217, 70, 239)  # magenta — target only
+C_EXTRA = (245, 158, 11)  # amber   — candidate only
+C_NONE = (11, 13, 18)  # graphite
 
 
-class MaskError(ValueError):
-    """Invalid mask or image input (mapped to HTTP 422)."""
+class MaskError(FFError):
+    """Invalid mask or image input (HTTP 422); ``code`` is a key of backend/messages/science.py."""
 
 
 def encode_mask(mask: np.ndarray) -> str:
@@ -49,15 +51,15 @@ def encode_rgb(rgb: np.ndarray) -> str:
 
 def _open_image(raw: bytes) -> Image.Image:
     if len(raw) > LIMITS.max_upload_bytes:
-        raise MaskError("Файл изображения слишком большой")
+        raise MaskError("inv_image_too_large")
     try:
         Image.MAX_IMAGE_PIXELS = LIMITS.max_upload_pixels
         im = Image.open(io.BytesIO(raw))
         if im.width * im.height > LIMITS.max_upload_pixels:
-            raise MaskError("Изображение содержит слишком много пикселей")
+            raise MaskError("inv_image_too_many_pixels")
         im.load()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
-        raise MaskError("Не удалось прочитать изображение") from exc
+        raise MaskError("inv_image_unreadable") from exc
     return im
 
 
@@ -66,17 +68,17 @@ def decode_mask(data: str | None, size: tuple[int, int] | None = None) -> np.nda
     if data is None or data == "":
         return None
     if not isinstance(data, str):
-        raise MaskError("Маска должна быть строкой data URL")
+        raise MaskError("inv_mask_not_string")
     payload = data.split(",", 1)[1] if data.startswith("data:") else data
     try:
         raw = base64.b64decode(payload, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise MaskError("Маска не является корректным base64") from exc
+        raise MaskError("inv_mask_bad_base64") from exc
     im = _open_image(raw)
     if im.width > MAX_MASK_SIDE or im.height > MAX_MASK_SIDE:
-        raise MaskError(f"Максимальный размер маски {MAX_MASK_SIDE}×{MAX_MASK_SIDE}")
+        raise MaskError("inv_mask_too_large", max=MAX_MASK_SIDE)
     if im.width < 8 or im.height < 8:
-        raise MaskError("Минимальный размер маски 8×8")
+        raise MaskError("inv_mask_too_small")
     if "A" in im.getbands():  # transparent pixels count as "outside"
         bg = Image.new("RGBA", im.size, (0, 0, 0, 255))
         im = Image.alpha_composite(bg, im.convert("RGBA"))
@@ -94,18 +96,19 @@ def resize_mask(mask: np.ndarray, w: int, h: int) -> np.ndarray:
     return np.asarray(im.resize((w, h), Image.BOX if w < mask.shape[1] else Image.NEAREST)) > 127
 
 
-def params_mask(p: FractalParams, width: int, height: int, token: CancelToken = NEVER,
-                use_fast: bool = True) -> np.ndarray:
+def params_mask(
+    p: FractalParams, width: int, height: int, token: CancelToken = NEVER, use_fast: bool = True
+) -> np.ndarray:
     """Mask of a mathematical fractal: bounded orbits / set points inside the viewport."""
     kind = registry.kind_of(p.fractal)
     if kind not in ("escape", "mask"):
-        raise MaskError("Маска поддерживается только для семейств с ограниченными орбитами и геометрических множеств")
+        raise MaskError("inv_mask_family")
     return compute_field(p, width, height, token, use_fast=use_fast).inside
 
 
 def mask_from_params(params: dict[str, Any], width: int, height: int) -> np.ndarray:
     if not (8 <= width <= MAX_MASK_SIDE and 8 <= height <= MAX_MASK_SIDE):
-        raise MaskError(f"Размер маски должен быть от 8 до {MAX_MASK_SIDE}")
+        raise MaskError("inv_mask_size", max=MAX_MASK_SIDE)
     return params_mask(FractalParams.from_dict(params), width, height)
 
 
@@ -129,19 +132,20 @@ def otsu_threshold(gray: np.ndarray) -> float:
     return float((edges[idx[0] + 1] + edges[idx[-1] + 1]) / 2)
 
 
-def mask_from_image(raw: bytes, width: int, height: int, mode: str = "otsu", threshold: float = 0.5,
-                    invert: bool = False) -> tuple[np.ndarray, float]:
+def mask_from_image(  # noqa: PLR0917 - positional signature used by the API layer
+    raw: bytes, width: int, height: int, mode: str = "otsu", threshold: float = 0.5, invert: bool = False
+) -> tuple[np.ndarray, float]:
     """Uploaded picture → mask of ``width×height`` (letter-boxed, background = outside).
 
     Without ``invert`` dark pixels are *inside* (a black fractal on white paper),
     which is the usual appearance of printed fractal silhouettes.
     """
     if not (8 <= width <= MAX_MASK_SIDE and 8 <= height <= MAX_MASK_SIDE):
-        raise MaskError(f"Размер маски должен быть от 8 до {MAX_MASK_SIDE}")
+        raise MaskError("inv_mask_size", max=MAX_MASK_SIDE)
     if mode not in ("otsu", "threshold"):
-        raise MaskError("Режим бинаризации: otsu или threshold")
+        raise MaskError("inv_mask_mode")
     if not (0.0 <= threshold <= 1.0):
-        raise MaskError("Порог должен быть от 0 до 1")
+        raise MaskError("inv_mask_threshold")
     im = _open_image(raw)
     if "A" in im.getbands():
         bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
@@ -160,10 +164,11 @@ def mask_from_image(raw: bytes, width: int, height: int, mode: str = "otsu", thr
     return mask, thr
 
 
-def diff_image(target: np.ndarray, cand: np.ndarray, roi: np.ndarray | None = None,
-               protected: np.ndarray | None = None) -> np.ndarray:
+def diff_image(
+    target: np.ndarray, cand: np.ndarray, roi: np.ndarray | None = None, protected: np.ndarray | None = None
+) -> np.ndarray:
     """RGB difference map: cyan both, magenta missing, amber extra, ROI tinted, protected outlined."""
-    rgb = np.empty(target.shape + (3,), np.float32)
+    rgb = np.empty((*target.shape, 3), np.float32)
     rgb[...] = C_NONE
     rgb[target & cand] = C_BOTH
     rgb[target & ~cand] = C_MISSING

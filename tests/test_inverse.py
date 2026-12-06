@@ -1,4 +1,5 @@
 """Inverse Fractal Design: masks, metrics, search, API."""
+
 from __future__ import annotations
 
 import base64
@@ -10,8 +11,15 @@ import pytest
 from PIL import Image
 
 from backend.inverse import families
-from backend.inverse.masks import (MaskError, decode_mask, diff_image, encode_mask, mask_from_image,
-                                   mask_from_params, otsu_threshold)
+from backend.inverse.masks import (
+    MaskError,
+    decode_mask,
+    diff_image,
+    encode_mask,
+    mask_from_image,
+    mask_from_params,
+    otsu_threshold,
+)
 from backend.inverse.metrics import all_metrics, boundary_distances, dice, iou, ssim
 from backend.inverse.objective import Problem, moments
 from backend.inverse.search import run_inverse
@@ -59,7 +67,7 @@ def test_mask_from_image_otsu_and_invert():
     im.save(buf, "PNG")
     m, thr = mask_from_image(buf.getvalue(), 64, 64)
     assert 0 < thr < 1
-    assert m.sum() > 0 and m.mean() < 0.3          # the dark rectangle only, letter-boxed
+    assert m.sum() > 0 and m.mean() < 0.3  # the dark rectangle only, letter-boxed
     mi, _ = mask_from_image(buf.getvalue(), 64, 64, invert=True)
     assert np.array_equal(mi, ~m)
     with pytest.raises(MaskError):
@@ -89,14 +97,14 @@ def test_diff_image_colours():
     t = np.array([[1, 1, 0, 0]], bool).repeat(8, 0).repeat(2, 1)
     c = np.array([[1, 0, 1, 0]], bool).repeat(8, 0).repeat(2, 1)
     rgb = diff_image(t, c)
-    assert tuple(rgb[0, 0]) == (34, 211, 238)   # both
-    assert tuple(rgb[0, 2]) == (217, 70, 239)   # missing
-    assert tuple(rgb[0, 4]) == (245, 158, 11)   # extra
+    assert tuple(rgb[0, 0]) == (34, 211, 238)  # both
+    assert tuple(rgb[0, 2]) == (217, 70, 239)  # missing
+    assert tuple(rgb[0, 4]) == (245, 158, 11)  # extra
 
 
 def test_moments_of_disk():
     y, x = np.mgrid[0:101, 0:101]
-    d = (x - 50) ** 2 + (y - 30) ** 2 <= 20 ** 2
+    d = (x - 50) ** 2 + (y - 30) ** 2 <= 20**2
     cx, cy, r = moments(d)
     assert cx == pytest.approx(50.5, abs=0.01) and cy == pytest.approx(30.5, abs=0.01)
     assert r == pytest.approx(20 / np.sqrt(2), rel=0.03)
@@ -108,7 +116,7 @@ def test_loss_minimal_at_truth_and_empty_candidate_penalised():
     prob = Problem(t, VIEW, BASE)
     true = prob.evaluate("julia", {"c_re": -0.123, "c_im": 0.745}, 96)
     near = prob.evaluate("julia", {"c_re": -0.11, "c_im": 0.73}, 96)
-    wrong = prob.evaluate("julia", {"c_re": 0.5, "c_im": 0.5}, 96)   # outside M: empty set
+    wrong = prob.evaluate("julia", {"c_re": 0.5, "c_im": 0.5}, 96)  # outside M: empty set
     # at the truth only the soft (blurred-target) term remains; an empty candidate is never a good match
     assert true < near < wrong and true < 0.2 and wrong > 0.9
 
@@ -133,7 +141,7 @@ def test_search_is_reproducible():
 
 
 def test_methods_and_mirror():
-    c = complex(-0.123, -0.745)   # conjugate rabbit: the mirrored image must give the conjugate parameter
+    c = complex(-0.123, -0.745)  # conjugate rabbit: the mirrored image must give the conjugate parameter
     t = julia_mask(c, 96)
     for method in ("differential_evolution", "random"):
         r = run_inverse(t, VIEW, BASE, ["julia"], method, 400, 3, 64, top_k=2, baseline=False)
@@ -158,8 +166,22 @@ def test_local_edit_with_protection_and_start():
     edited = t & ~roi
     prot = np.zeros_like(t)
     prot[20:76, 5:40] = True
-    r = run_inverse(edited, VIEW, BASE, ["julia"], "multilevel", 300, 1, 48, roi=roi, protected=prot,
-                    start={"c_re": -1.0, "c_im": 0.0}, local_radius=0.2, top_k=2, baseline=False)
+    r = run_inverse(
+        edited,
+        VIEW,
+        BASE,
+        ["julia"],
+        "multilevel",
+        300,
+        1,
+        48,
+        roi=roi,
+        protected=prot,
+        start={"c_re": -1.0, "c_im": 0.0},
+        local_radius=0.2,
+        top_k=2,
+        baseline=False,
+    )
     b = r["candidates"][0]
     assert abs(b["free"]["c_re"] + 1.0) <= 0.2 + 1e-9 and abs(b["free"]["c_im"]) <= 0.2 + 1e-9
     assert b["metrics"]["protected_error"] is not None and b["metrics"]["roi_error"] is not None
@@ -190,6 +212,7 @@ def test_family_selection_and_templates():
 
 def test_cancellation():
     from backend.core.cancel import Cancelled, CancelToken
+
     tok = CancelToken()
     tok.cancel()
     with pytest.raises(Cancelled):
@@ -220,27 +243,39 @@ def _wait(client, jid, timeout=180):
 def test_api_inverse_flow(client):
     cat = client.get("/api/inverse/catalog").json()
     assert any(f["id"] == "julia" for f in cat["families"]) and "multilevel" in cat["methods"]
-    m = client.post("/api/inverse/mask/from-params",
-                    json={"params": {"fractal": "julia", "c_re": -1, "c_im": 0, **VIEW, **BASE},
-                          "width": 96, "height": 96}).json()
+    m = client.post(
+        "/api/inverse/mask/from-params",
+        json={"params": {"fractal": "julia", "c_re": -1, "c_im": 0, **VIEW, **BASE}, "width": 96, "height": 96},
+    ).json()
     assert m["mask"].startswith("data:image/png;base64,") and 0 < m["coverage"] < 1
-    ev = client.post("/api/inverse/evaluate", json={"target": m["mask"], "view": VIEW,
-                                                     "params": {"fractal": "julia", "c_re": -1, "c_im": 0, **BASE}}).json()
+    ev = client.post(
+        "/api/inverse/evaluate",
+        json={"target": m["mask"], "view": VIEW, "params": {"fractal": "julia", "c_re": -1, "c_im": 0, **BASE}},
+    ).json()
     assert ev["metrics"]["iou"] == 1.0
-    job = client.post("/api/inverse/jobs", json={"target": m["mask"], "view": VIEW, "base": BASE,
-                                                 "budget": 400, "resolution": 48, "top_k": 3}).json()
+    job = client.post(
+        "/api/inverse/jobs",
+        json={"target": m["mask"], "view": VIEW, "base": BASE, "budget": 400, "resolution": 48, "top_k": 3},
+    ).json()
     j = _wait(client, job["id"])
     assert j["status"] == "completed", j
     res = j["result"]
     best = res["candidates"][0]
     assert abs(best["free"]["c_re"] + 1) < 0.02 and best["diff"].startswith("data:image/png")
-    saved = client.post("/api/inverse/experiments", json={"name": "Тест", "target": m["mask"], "view": VIEW,
-                                                          "settings": {"budget": 400}, "result": res}).json()
+    saved = client.post(
+        "/api/inverse/experiments",
+        json={"name": "Тест", "target": m["mask"], "view": VIEW, "settings": {"budget": 400}, "result": res},
+    ).json()
     assert any(e["id"] == saved["id"] for e in client.get("/api/inverse/experiments").json())
     doc = client.get(f"/api/inverse/experiments/{saved['id']}").json()
     assert doc["result"]["candidates"][0]["free"] == best["free"]
     csv = client.get(f"/api/inverse/experiments/{saved['id']}/csv").text
     assert csv.splitlines()[0].startswith("rank,family,formula")
+    # the reopened experiment states which search version produced it
+    assert doc["algorithm"] == res["algorithm"] and doc["algorithm"]["name"] == "inverse-search"
+    assert doc["engine_version"] == res["engine_version"]
+    assert csv.splitlines()[0].endswith("algorithm,engine_version") and "inverse-search" in csv.splitlines()[1]
+    assert res["notes_i18n"] and all(set(n["text"]) == {"ru", "en"} for n in res["notes_i18n"])
     assert client.delete(f"/api/inverse/experiments/{saved['id']}").status_code == 200
     assert client.get(f"/api/inverse/experiments/{saved['id']}").status_code == 404
     assert client.get("/api/inverse/experiments/..%2Fsecret").status_code == 404
@@ -249,13 +284,18 @@ def test_api_inverse_flow(client):
 def test_api_inverse_validation(client):
     bad = client.post("/api/inverse/jobs", json={"target": "data:image/png;base64,AAAA"})
     assert bad.status_code == 422
-    m = client.post("/api/inverse/mask/from-params",
-                    json={"params": {"fractal": "julia"}, "width": 64, "height": 64}).json()["mask"]
+    m = client.post(
+        "/api/inverse/mask/from-params", json={"params": {"fractal": "julia"}, "width": 64, "height": 64}
+    ).json()["mask"]
     assert client.post("/api/inverse/jobs", json={"target": m, "families": ["x"]}).status_code == 422
     assert client.post("/api/inverse/jobs", json={"target": m, "base": {"fractal": "mandelbrot"}}).status_code == 422
     assert client.post("/api/inverse/jobs", json={"target": m, "budget": 10**6}).status_code == 422
-    assert client.post("/api/inverse/mask/from-params",
-                       json={"params": {"fractal": "newton"}, "width": 64, "height": 64}).status_code == 422
+    assert (
+        client.post(
+            "/api/inverse/mask/from-params", json={"params": {"fractal": "newton"}, "width": 64, "height": 64}
+        ).status_code
+        == 422
+    )
     files = {"file": ("x.png", b"not an image", "image/png")}
     assert client.post("/api/inverse/mask/from-image", files=files).status_code == 422
 
@@ -270,6 +310,7 @@ def test_api_benchmark_quick(client):
 
 def test_formula_discovery_ranks_true_template_first():
     from backend.inverse.discovery import run_discovery
+
     t = mask_from_params({"fractal": "multijulia", "power": 3, "c_re": 0.4, "c_im": 0.3, **VIEW, **BASE}, 96, 96)
     r = run_discovery(t, VIEW, BASE, ["julia", "multijulia3", "multijulia4"], 500, 42, 64)
     assert r["ranking"][0]["family"] == "multijulia3"
@@ -278,11 +319,14 @@ def test_formula_discovery_ranks_true_template_first():
 
 
 def test_api_discover_job(client):
-    m = client.post("/api/inverse/mask/from-params",
-                    json={"params": {"fractal": "julia", "c_re": -1, "c_im": 0, **VIEW, **BASE},
-                          "width": 64, "height": 64}).json()["mask"]
-    job = client.post("/api/inverse/discover/jobs", json={"target": m, "families": ["julia", "multijulia3"],
-                                                          "budget_per_family": 200, "resolution": 32}).json()
+    m = client.post(
+        "/api/inverse/mask/from-params",
+        json={"params": {"fractal": "julia", "c_re": -1, "c_im": 0, **VIEW, **BASE}, "width": 64, "height": 64},
+    ).json()["mask"]
+    job = client.post(
+        "/api/inverse/discover/jobs",
+        json={"target": m, "families": ["julia", "multijulia3"], "budget_per_family": 200, "resolution": 32},
+    ).json()
     j = _wait(client, job["id"])
     assert j["status"] == "completed", j
     assert j["result"]["ranking"][0]["family"] == "julia"
@@ -301,3 +345,55 @@ def test_mirror_ambiguity_on_symmetric_target():
     r = run_inverse(t, VIEW, BASE, ["julia"], "multilevel", 900, 42, 48, top_k=4, baseline=False)
     ims = sorted(round(c["free"]["c_im"], 2) for c in r["candidates"][:2])
     assert r["ambiguity"] is not None and ims[0] == -ims[1]
+
+
+# ---------------------------------------------------------------- escape-time hinge (E06)
+def test_escape_hinge_vanishes_only_at_the_exact_parameters():
+    c = complex(-0.8, 0.156)  # outside M: the mask is the thin level set {escape time > N}
+    t = julia_mask(c, 96)
+    prob = Problem(t, VIEW, dict(BASE), budget=100)
+    assert prob.supports_hinge("julia")
+    h0, loss0 = prob.evaluate_hinge("julia", {"c_re": c.real, "c_im": c.imag}, 96)
+    assert h0 == 0.0
+    hs = [prob.evaluate_hinge("julia", {"c_re": c.real + d, "c_im": c.imag}, 96)[0] for d in (1e-6, 1e-4, 1e-2)]
+    assert 0 < hs[0] < hs[1] < hs[2]  # continuous funnel around the truth
+    assert prob.evaluations == 4  # counted like regular evaluations
+    assert [h[2] for h in prob.history] == [loss0] + [h[2] for h in prob.history[1:]]  # regular loss recorded
+
+
+def test_thin_set_near_boundary_of_m_is_recovered():
+    """Benchmark E06: IoU ≥ 0.98 needs |Δc| ≈ 1e-8; the hinge polishing reaches it."""
+    c = complex(-0.8, 0.156)
+    t = julia_mask(c, 192)
+    r = run_inverse(t, VIEW, BASE, ["julia"], "multilevel", 1500, 42, 96, baseline=False, top_k=2)
+    b = r["candidates"][0]
+    assert abs(complex(b["free"]["c_re"], b["free"]["c_im"]) - c) < 1e-6
+    assert b["metrics"]["iou"] >= 0.98
+    assert r["algorithm"]["name"] == "inverse-search" and r["algorithm"]["version"]
+
+
+def test_notes_are_bilingual():
+    sq = np.zeros((64, 64), bool)
+    sq[16:48, 16:48] = True
+    r = run_inverse(sq, VIEW, BASE, ["julia"], "random", 30, 1, 32, top_k=2)
+    assert r["notes"] == [n["text"]["ru"] for n in r["notes_i18n"]]
+    codes = [n["code"] for n in r["notes_i18n"]]
+    assert "note_unreachable" in codes
+    for n in r["notes_i18n"]:
+        assert n["text"]["ru"] and n["text"]["en"] and n["text"]["ru"] != n["text"]["en"]
+    un = next(n for n in r["notes_i18n"] if n["code"] == "note_unreachable")
+    assert un["params"]["limit"] == 0.9 and "IoU" in un["text"]["en"]
+
+
+def test_errors_carry_codes():
+    from backend.errors import FFError
+
+    with pytest.raises(FFError) as e:
+        run_inverse(np.zeros((32, 32), bool), VIEW, BASE, ["julia"], budget=5)
+    assert e.value.code == "inv_budget"
+    with pytest.raises(MaskError) as e2:
+        decode_mask("data:image/png;base64,@@@")
+    assert e2.value.code == "inv_mask_bad_base64" and isinstance(e2.value, ValueError)
+    with pytest.raises(FFError) as e3:
+        families.get("nope")
+    assert e3.value.code == "inv_unknown_family" and e3.value.params == {"family": "nope"}

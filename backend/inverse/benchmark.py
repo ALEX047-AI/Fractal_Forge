@@ -9,21 +9,23 @@ compares the result with the truth.  Success criteria are declared in
 tuned on the results.  Every experiment also runs the baseline (random search
 with the same budget).
 """
+
 from __future__ import annotations
 
 import argparse
 import json
-import math
 import platform
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 from .. import ENGINE_VERSION
 from ..core.cancel import NEVER, CancelToken
 from .masks import mask_from_params
-from .search import run_inverse
+from .search import ALGORITHM_NAME, ALGORITHM_VERSION, run_inverse
 
 VIEW = {"center_x": 0.0, "center_y": 0.0, "span": 3.2, "rotation": 0.0}
 BASE = {"max_iter": 200, "escape_radius": 4.0}
@@ -35,15 +37,16 @@ CRITERIA = {
     "lowres": "|Δc| ≤ 0.01 и IoU ≥ 0.97",
     "aligned": "|Δc| ≤ 0.02 и IoU ≥ 0.90 (положение и масштаб цели неизвестны)",
     "noise": "|Δc| ≤ 0.01 и IoU с чистой (незашумлённой) маской ≥ 0.95",
-    "edited": "защищённая область сохранена (ошибка ≤ 5 %) и при ошибке в изменённой области > 10 % выдано предупреждение",
+    "edited": "защищённая область сохранена (ошибка ≤ 5 %) и при ошибке в изменённой области > 10 % выдано предупреждение",  # noqa: E501 - fixed criterion text
     "unreachable": "алгоритм сообщает о недостижимости (reachable = false, лучший IoU < 0.90)",
     "ambiguous": "|Δc| ≤ 0.03 и (сообщено о неоднозначности или IoU ≥ 0.98)",
     "family": "выбрано верное семейство и |Δc| ≤ 0.01",
 }
 
 
-def _julia(c: complex, res: int = RES_TARGET, view: dict[str, float] | None = None, fam: str = "julia",
-           power: float = 2.0) -> np.ndarray:
+def _julia(
+    c: complex, res: int = RES_TARGET, view: dict[str, float] | None = None, fam: str = "julia", power: float = 2.0
+) -> np.ndarray:
     p = {"fractal": fam, "c_re": c.real, "c_im": c.imag, "power": power, **(view or VIEW), **BASE}
     return mask_from_params(p, res, res)
 
@@ -60,23 +63,38 @@ def experiments() -> list[dict[str, Any]]:
     def add(eid, title, kind, truth, target, **kw):
         ex.append({"id": eid, "title": title, "kind": kind, "truth": truth, "target": target, **kw})
 
-    for eid, title, c in [("E01", "Базилика c = −1", complex(-1.0, 0.0)),
-                          ("E02", "Кролик Дуади c = −0.123 + 0.745i", complex(-0.123, 0.745)),
-                          ("E03", "c = 0.3 + 0.5i", complex(0.3, 0.5)),
-                          ("E04", "Между узлами сетки c = −0.6123 + 0.4017i", complex(-0.6123, 0.4017)),
-                          ("E05", "Между узлами сетки c = 0.1127 + 0.5713i", complex(0.1127, 0.5713)),
-                          ("E06", "Тонкая структура у границы M c = −0.8 + 0.156i", complex(-0.8, 0.156))]:
+    for eid, title, c in [
+        ("E01", "Базилика c = −1", complex(-1.0, 0.0)),
+        ("E02", "Кролик Дуади c = −0.123 + 0.745i", complex(-0.123, 0.745)),
+        ("E03", "c = 0.3 + 0.5i", complex(0.3, 0.5)),
+        ("E04", "Между узлами сетки c = −0.6123 + 0.4017i", complex(-0.6123, 0.4017)),
+        ("E05", "Между узлами сетки c = 0.1127 + 0.5713i", complex(0.1127, 0.5713)),
+        ("E06", "Тонкая структура у границы M c = −0.8 + 0.156i", complex(-0.8, 0.156)),
+    ]:
         add(eid, title, "exact", c, _julia(c))
     zoom = {"center_x": 0.3, "center_y": -0.2, "span": 2.0, "rotation": 0.0}
     c = complex(-0.3817, 0.2433)
-    add("E07", "Другой масштаб и центр (известный вид) c = −0.3817 + 0.2433i", "exact", c,
-        _julia(c, view=zoom), view=zoom)
+    add(
+        "E07",
+        "Другой масштаб и центр (известный вид) c = −0.3817 + 0.2433i",
+        "exact",
+        c,
+        _julia(c, view=zoom),
+        view=zoom,
+    )
     c = complex(-1.1, 0.2)
     add("E08", "Цель 256 px, поиск на 64 px, c = −1.1 + 0.2i", "lowres", c, _julia(c, 256), resolution=64)
     c = complex(-0.2, 0.0)
     shifted = {"center_x": -0.35, "center_y": 0.25, "span": 4.6, "rotation": 0.0}
-    add("E09", "Неизвестные положение и масштаб (выравнивание), c = −0.2", "aligned", c,
-        _julia(c, view=shifted), align="similarity", view_note=shifted)
+    add(
+        "E09",
+        "Неизвестные положение и масштаб (выравнивание), c = −0.2",
+        "aligned",
+        c,
+        _julia(c, view=shifted),
+        align="similarity",
+        view_note=shifted,
+    )
     c = complex(-0.123, 0.745)
     clean = _julia(c)
     noisy = clean ^ (rng.random(clean.shape) < 0.05)
@@ -86,8 +104,15 @@ def experiments() -> list[dict[str, Any]]:
     roi = _disk(RES_TARGET, 0.70, 0.5, 0.12)
     edited[roi] = False
     protected = _disk(RES_TARGET, 0.30, 0.5, 0.15)
-    add("E11", "Локальное изменение: удалена часть базилики, левая часть защищена", "edited", c, edited,
-        roi=roi, protected=protected)
+    add(
+        "E11",
+        "Локальное изменение: удалена часть базилики, левая часть защищена",
+        "edited",
+        c,
+        edited,
+        roi=roi,
+        protected=protected,
+    )
     sq = np.zeros((RES_TARGET, RES_TARGET), bool)
     sq[48:144, 48:144] = True
     add("E12", "Недостижимая цель: квадрат", "unreachable", None, sq)
@@ -96,8 +121,15 @@ def experiments() -> list[dict[str, Any]]:
     c = complex(-0.6123, 0.4017)
     add("E14", "Очень низкое разрешение цели 32 px", "ambiguous", c, _julia(c, 32), resolution=32)
     c = complex(0.4, 0.3)
-    add("E15", "Выбор семейства: z³ + c среди {z² + c, z³ + c}, c = 0.4 + 0.3i", "family", c,
-        _julia(c, fam="multijulia", power=3.0), families=["julia", "multijulia3"], truth_family="multijulia3")
+    add(
+        "E15",
+        "Выбор семейства: z³ + c среди {z² + c, z³ + c}, c = 0.4 + 0.3i",
+        "family",
+        c,
+        _julia(c, fam="multijulia", power=3.0),
+        families=["julia", "multijulia3"],
+        truth_family="multijulia3",
+    )
     return ex
 
 
@@ -136,8 +168,9 @@ def _judge(e: dict[str, Any], r: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
     raise ValueError(k)
 
 
-def run_benchmark(quick: bool = False, token: CancelToken = NEVER,
-                  log: Callable[[str], None] | None = None, method: str | None = None) -> dict[str, Any]:
+def run_benchmark(
+    quick: bool = False, token: CancelToken = NEVER, log: Callable[[str], None] | None = None, method: str | None = None
+) -> dict[str, Any]:
     method = method or SEARCH["method"]
     exps = experiments()
     if quick:
@@ -148,38 +181,72 @@ def run_benchmark(quick: bool = False, token: CancelToken = NEVER,
     for i, e in enumerate(exps):
         sub = token.child()
         t0 = time.perf_counter()
-        r = run_inverse(e["target"], e.get("view", VIEW), BASE, e.get("families", ["julia"]), method,
-                        SEARCH["budget"], SEARCH["seed"], e.get("resolution", SEARCH["resolution"]),
-                        align=e.get("align", "none"), roi=e.get("roi"), protected=e.get("protected"),
-                        top_k=5, baseline=True, token=sub)
+        r = run_inverse(
+            e["target"],
+            e.get("view", VIEW),
+            BASE,
+            e.get("families", ["julia"]),
+            method,
+            SEARCH["budget"],
+            SEARCH["seed"],
+            e.get("resolution", SEARCH["resolution"]),
+            align=e.get("align", "none"),
+            roi=e.get("roi"),
+            protected=e.get("protected"),
+            top_k=5,
+            baseline=True,
+            token=sub,
+        )
         ok, info = _judge(e, r)
         b = r["candidates"][0] if r["candidates"] else None
         base = r["baseline"] or {}
         bfree = base.get("best_free", {})
-        row = {"id": e["id"], "title": e["title"], "kind": e["kind"], "criterion": CRITERIA[e["kind"]],
-               "truth": None if e["truth"] is None else [e["truth"].real, e["truth"].imag],
-               "recovered": None if b is None or "c_re" not in b["free"] else [b["free"]["c_re"], b["free"]["c_im"]],
-               "family": b["family"] if b else None, "formula": b["formula"] if b else None,
-               "loss": b["loss"] if b else None, "metrics": b["metrics"] if b else None,
-               "reachable": r["reachable"], "ambiguity": r["ambiguity"], "notes": r["notes"],
-               "evaluations": r["evaluations"], "elapsed_s": round(time.perf_counter() - t0, 2), "success": ok,
-               **info,
-               "baseline": {"loss": base.get("best_loss"), "iou": (base.get("best_metrics") or {}).get("iou"),
-                            "param_error": (abs(complex(bfree["c_re"], bfree["c_im"]) - e["truth"])
-                                            if e["truth"] is not None and "c_re" in bfree else None),
-                            "evaluations": base.get("evaluations")}}
+        row = {
+            "id": e["id"],
+            "title": e["title"],
+            "kind": e["kind"],
+            "criterion": CRITERIA[e["kind"]],
+            "truth": None if e["truth"] is None else [e["truth"].real, e["truth"].imag],
+            "recovered": None if b is None or "c_re" not in b["free"] else [b["free"]["c_re"], b["free"]["c_im"]],
+            "family": b["family"] if b else None,
+            "formula": b["formula"] if b else None,
+            "loss": b["loss"] if b else None,
+            "metrics": b["metrics"] if b else None,
+            "reachable": r["reachable"],
+            "ambiguity": r["ambiguity"],
+            "notes": r["notes"],
+            "evaluations": r["evaluations"],
+            "elapsed_s": round(time.perf_counter() - t0, 2),
+            "success": ok,
+            **info,
+            "baseline": {
+                "loss": base.get("best_loss"),
+                "iou": (base.get("best_metrics") or {}).get("iou"),
+                "param_error": (
+                    abs(complex(bfree["c_re"], bfree["c_im"]) - e["truth"])
+                    if e["truth"] is not None and "c_re" in bfree
+                    else None
+                ),
+                "evaluations": base.get("evaluations"),
+            },
+        }
         rows.append(row)
         token.progress((i + 1) / len(exps))
         if log:
             log(f"{e['id']} {'OK ' if ok else 'FAIL'} {row.get('param_error')} iou={info.get('iou')}")
     n_ok = sum(r["success"] for r in rows)
     beat = [r for r in rows if r["baseline"]["loss"] is not None and r["loss"] is not None]
-    summary = {"passed": n_ok, "total": len(rows),
-               "beats_baseline": sum(r["loss"] < r["baseline"]["loss"] - 1e-9 for r in beat),
-               "compared_with_baseline": len(beat),
-               "settings": {**SEARCH, "method": method, "target_resolution": RES_TARGET, "base": BASE, "view": VIEW},
-               "engine_version": ENGINE_VERSION, "machine": platform.processor() or platform.machine(),
-               "python": platform.python_version()}
+    summary = {
+        "passed": n_ok,
+        "total": len(rows),
+        "beats_baseline": sum(r["loss"] < r["baseline"]["loss"] - 1e-9 for r in beat),
+        "compared_with_baseline": len(beat),
+        "settings": {**SEARCH, "method": method, "target_resolution": RES_TARGET, "base": BASE, "view": VIEW},
+        "engine_version": ENGINE_VERSION,
+        "algorithm": {"name": ALGORITHM_NAME, "version": ALGORITHM_VERSION},
+        "machine": platform.processor() or platform.machine(),
+        "python": platform.python_version(),
+    }
     return {"criteria": CRITERIA, "experiments": rows, "summary": summary}
 
 
@@ -192,7 +259,6 @@ def main() -> None:  # pragma: no cover - CLI
     t0 = time.perf_counter()
     res = run_benchmark(a.quick, log=print, method=a.method)
     res["summary"]["total_elapsed_s"] = round(time.perf_counter() - t0, 1)
-    from pathlib import Path
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
     s = res["summary"]

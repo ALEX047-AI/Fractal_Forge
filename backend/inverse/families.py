@@ -5,53 +5,69 @@ of free parameters searched by the optimiser.  ``complexity`` is the number of
 free real parameters plus one for every discrete structural choice (degree,
 template) — it is used as an Occam penalty when families are ranked.
 """
+
 from __future__ import annotations
 
 from typing import Any
 
+from ..errors import FFError
+
 FAMILIES: dict[str, dict[str, Any]] = {
     "julia": {
-        "name": ["Жюлиа z² + c", "Julia z² + c"], "formula": "z ↦ z² + c",
+        "name": ["Жюлиа z² + c", "Julia z² + c"],
+        "formula": "z ↦ z² + c",
         "fixed": {"fractal": "julia"},
-        "params": [("c_re", -2.0, 0.6), ("c_im", -1.2, 1.2)], "complexity": 2,
+        "params": [("c_re", -2.0, 0.6), ("c_im", -1.2, 1.2)],
+        "complexity": 2,
     },
     "multijulia3": {
-        "name": ["Жюлиа z³ + c", "Julia z³ + c"], "formula": "z ↦ z³ + c",
+        "name": ["Жюлиа z³ + c", "Julia z³ + c"],
+        "formula": "z ↦ z³ + c",
         "fixed": {"fractal": "multijulia", "power": 3.0},
-        "params": [("c_re", -1.2, 1.2), ("c_im", -1.2, 1.2)], "complexity": 3,
+        "params": [("c_re", -1.2, 1.2), ("c_im", -1.2, 1.2)],
+        "complexity": 3,
     },
     "multijulia4": {
-        "name": ["Жюлиа z⁴ + c", "Julia z⁴ + c"], "formula": "z ↦ z⁴ + c",
+        "name": ["Жюлиа z⁴ + c", "Julia z⁴ + c"],
+        "formula": "z ↦ z⁴ + c",
         "fixed": {"fractal": "multijulia", "power": 4.0},
-        "params": [("c_re", -1.2, 1.2), ("c_im", -1.2, 1.2)], "complexity": 3,
+        "params": [("c_re", -1.2, 1.2), ("c_im", -1.2, 1.2)],
+        "complexity": 3,
     },
     "multijulia_p": {
-        "name": ["Жюлиа zᵖ + c (дробная p)", "Julia zᵖ + c (real p)"], "formula": "z ↦ zᵖ + c",
+        "name": ["Жюлиа zᵖ + c (дробная p)", "Julia zᵖ + c (real p)"],
+        "formula": "z ↦ zᵖ + c",
         "fixed": {"fractal": "multijulia"},
-        "params": [("c_re", -1.2, 1.2), ("c_im", -1.2, 1.2), ("power", 2.0, 6.0)], "complexity": 3,
+        "params": [("c_re", -1.2, 1.2), ("c_im", -1.2, 1.2), ("power", 2.0, 6.0)],
+        "complexity": 3,
     },
     "phoenix": {
-        "name": ["Феникс", "Phoenix"], "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁",
+        "name": ["Феникс", "Phoenix"],
+        "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁",
         "fixed": {"fractal": "phoenix"},
-        "params": [("c_re", -0.6, 0.8), ("c_im", -0.6, 0.6), ("phoenix_re", -0.8, 0.4),
-                   ("phoenix_im", -0.4, 0.4)], "complexity": 4,
+        "params": [("c_re", -0.6, 0.8), ("c_im", -0.6, 0.6), ("phoenix_re", -0.8, 0.4), ("phoenix_im", -0.4, 0.4)],
+        "complexity": 4,
     },
     "cubic_a": {
-        "name": ["Шаблон z³ + a·z + c", "Template z³ + a·z + c"], "formula": "z ↦ z³ + a·z + c",
+        "name": ["Шаблон z³ + a·z + c", "Template z³ + a·z + c"],
+        "formula": "z ↦ z³ + a·z + c",
         "fixed": {"fractal": "formula", "formula": "z^3 + a*z + c", "formula_mode": "julia"},
         "params": [("c_re", -1.0, 1.0), ("c_im", -1.0, 1.0), ("a_re", -1.0, 1.0), ("a_im", -1.0, 1.0)],
         "complexity": 5,
     },
     "julia_pole": {
-        "name": ["Шаблон z² + c + a/z²", "Template z² + c + a/z²"], "formula": "z ↦ z² + c + a/z²",
+        "name": ["Шаблон z² + c + a/z²", "Template z² + c + a/z²"],
+        "formula": "z ↦ z² + c + a/z²",
         "fixed": {"fractal": "formula", "formula": "z^2 + c + a/z^2", "formula_mode": "julia"},
         "params": [("c_re", -1.2, 0.6), ("c_im", -1.0, 1.0), ("a_re", -0.05, 0.05), ("a_im", -0.05, 0.05)],
         "complexity": 5,
     },
     "multibrot": {
-        "name": ["Мультиброт zᵖ + c (степень)", "Multibrot zᵖ + c (degree)"], "formula": "z₀ = 0, z ↦ zᵖ + c",
+        "name": ["Мультиброт zᵖ + c (степень)", "Multibrot zᵖ + c (degree)"],
+        "formula": "z₀ = 0, z ↦ zᵖ + c",
         "fixed": {"fractal": "multibrot"},
-        "params": [("power", 2.0, 8.0)], "complexity": 2,
+        "params": [("power", 2.0, 8.0)],
+        "complexity": 2,
     },
 }
 
@@ -60,14 +76,21 @@ DEFAULT_FAMILIES = ["julia"]
 
 
 def catalog() -> list[dict[str, Any]]:
-    return [{"id": k, "name": v["name"], "formula": v["formula"], "complexity": v["complexity"],
-             "params": [{"name": n, "lo": lo, "hi": hi} for n, lo, hi in v["params"]]}
-            for k, v in FAMILIES.items()]
+    return [
+        {
+            "id": k,
+            "name": v["name"],
+            "formula": v["formula"],
+            "complexity": v["complexity"],
+            "params": [{"name": n, "lo": lo, "hi": hi} for n, lo, hi in v["params"]],
+        }
+        for k, v in FAMILIES.items()
+    ]
 
 
 def get(fid: str) -> dict[str, Any]:
     if fid not in FAMILIES:
-        raise ValueError(f"Неизвестное семейство обратного поиска: {fid}")
+        raise FFError("inv_unknown_family", family=fid)
     return FAMILIES[fid]
 
 

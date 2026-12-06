@@ -10,10 +10,10 @@ import {
 } from 'lucide-react';
 import { api, downloadBlob, downloadCsv } from '../api/client';
 import type { DiscoveryCandidate, DiscoveryResult, FractalId, FractalParams } from '../api/types';
-import { CandidateCard, MetricsHelp, SpaceEditor, StrategyChip } from '../components/discovery/parts';
+import { CandidateCard, ComparePanel, MetricsHelp, SpaceEditor, StrategyChip } from '../components/discovery/parts';
 import {
-  SORT_KEYS, WEIGHT_KEYS, candidateCsvRows, evaluationsToBest, freshSeed, rowError, sortCandidates, spacePayload, spaceRows,
-  type SortKey, type SpaceRow, type WeightKey
+  COMPARE_MAX, SORT_KEYS, WEIGHT_KEYS, candidateCsvRows, evaluationsToBest, freshSeed, rowError, sortCandidates, spacePayload,
+  spaceRows, toggleCompare, type SortKey, type SpaceRow, type WeightKey
 } from '../components/discovery/lib';
 import { LineChart, SERIES_COLORS } from '../components/research/charts';
 import { slug, stamp, stripImages } from '../components/research/lib';
@@ -56,6 +56,7 @@ export default function Discovery() {
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [pane, setPane] = useState<'candidates' | 'saved'>('candidates');
   const [help, setHelp] = useState(false);
+  const [cmp, setCmp] = useState<number[]>([]);
   const job = useJob<DiscoveryResult>();
 
   const catalogWeights = catalog?.discovery.weights;
@@ -134,15 +135,21 @@ export default function Discovery() {
   };
 
   const cur = runs[Math.min(active, runs.length - 1)] as RunRec | undefined;
-  const curKeys = cur ? Object.keys((cur.body.space as Record<string, unknown>) || {}) : [];
+  const curKeys = cur ? Object.keys(cur.body.space as Record<string, unknown>) : [];
   const sorted = useMemo(() => (cur ? sortCandidates(cur.result.candidates, sortKey, sortDir) : []), [cur, sortKey, sortDir]);
+  // the comparison selection refers to ranks of the run shown, so it is reset when the run changes
+  useEffect(() => setCmp([]), [cur]);
+  const cmpList = useMemo(
+    () => (cur ? cmp.map((r) => cur.result.candidates.find((c) => c.rank === r)).filter((c): c is DiscoveryCandidate => !!c) : []),
+    [cur, cmp]
+  );
   const savedKeys = useMemo(() => new Set(discoveries.map((d) => JSON.stringify(d.params))), [discoveries]);
 
   const famName = (id: string) => label(spec(id as FractalId)?.name) || id;
   const open = (params: Partial<FractalParams>) => {
     loadState(params);
     notify(t('discovery.opened'), 'ok');
-    navigate('/studio');
+    void navigate('/studio');
   };
   const save = (c: DiscoveryCandidate, run: RunRec) => {
     saveDiscovery({
@@ -155,7 +162,7 @@ export default function Discovery() {
     notify(t('discovery.savedOk'), 'ok');
   };
 
-  const baseName = cur ? `discovery_${slug(String((cur.body.base as Record<string, unknown>).fractal))}_${cur.strategy}_seed${cur.body.seed}` : 'discovery';
+  const baseName = cur ? `discovery_${slug(String((cur.body.base as Record<string, unknown>).fractal))}_${cur.strategy}_seed${String(cur.body.seed)}` : 'discovery';
   const exportCsv = async () => {
     if (!cur) return;
     try {
@@ -163,7 +170,7 @@ export default function Discovery() {
         config: cur.result.config, evaluations: cur.result.evaluations, best_score: cur.result.best_score, disclaimer: cur.result.disclaimer
       });
     } catch (e) {
-      notify(String((e as Error).message), 'err');
+      notify((e as Error).message, 'err');
     }
   };
   const exportJson = () => {
@@ -312,11 +319,17 @@ export default function Discovery() {
           </p>
         </section>
       </div>
+      {cmpList.length ? (
+        <ComparePanel list={cmpList} paramKeys={curKeys} onRemove={(r) => setCmp((p) => p.filter((x) => x !== r))} onClear={() => setCmp([])} />
+      ) : sorted.length > 1 ? (
+        <Hint>{t('discovery.compareIntro', { n: COMPARE_MAX })}</Hint>
+      ) : null}
       {sorted.length ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
           {sorted.map((c) => (
             <CandidateCard key={`${active}-${c.rank}`} c={c} paramKeys={curKeys} onOpen={() => open(c.params)} onSave={() => save(c, cur)}
-              saved={savedKeys.has(JSON.stringify(c.params))} />
+              saved={savedKeys.has(JSON.stringify(c.params))} compared={cmp.includes(c.rank)} compareFull={cmp.length >= COMPARE_MAX}
+              onCompare={() => setCmp((p) => toggleCompare(p, c.rank))} />
           ))}
         </div>
       ) : (

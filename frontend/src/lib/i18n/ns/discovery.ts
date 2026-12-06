@@ -94,11 +94,29 @@ const discovery: Dict = {
   'discovery.metric.diversity': ['Разнообразие', 'Diversity'],
   'discovery.metric.diversity.help': ['доля блоков 8×8 с заметной вариацией: структура распределена по кадру, а не сосредоточена в углу', 'share of 8×8 blocks with noticeable variation: structure spread over the frame rather than in one corner'],
   'discovery.metric.dimension': ['Размерность', 'Dimension'],
-  'discovery.metric.dimension.help': ['оценка box-counting размерности границы D̂, отображённая в [0, 1] как D̂ − 1 (грубая: малый растр)', 'box-counting estimate of the boundary dimension D̂ mapped to [0, 1] as D̂ − 1 (rough: small raster)'],
+  'discovery.metric.dimension.help': ['оценка box-counting размерности границы множества D̂, отображённая в [0, 1] как D̂ − 1; это оценка, а не точное значение: на малом оценочном растре в регрессию входят 3–4 масштаба, обычно она занижена', 'box-counting estimate of the set-boundary dimension D̂ mapped to [0, 1] as D̂ − 1; an estimate, not an exact value: on the small evaluation raster only 3–4 scales enter the regression and it is usually biased low'],
   'discovery.metric.dimension_raw': ['D̂ границы', 'Boundary D̂'],
-  'discovery.metric.dimension_raw.help': ['сырая оценка box-counting размерности границы на оценочном растре; пусто, если граница слишком мала', 'raw box-counting estimate of the boundary dimension on the evaluation raster; empty if the boundary is too small'],
+  'discovery.metric.dimension_raw.help': ['сырая оценка box-counting размерности границы множества на оценочном растре (масштабы 2 px … ⅛ размера); пусто, если граница меньше 64 пикселей', 'raw box-counting estimate of the set-boundary dimension on the evaluation raster (scales 2 px … ⅛ of the size); empty if the boundary has fewer than 64 pixels'],
   'discovery.metric.inside_fraction': ['Доля внутри', 'Inside fraction'],
-  'discovery.metric.inside_fraction.help': ['доля пикселей, не покинувших радиус за max_iter итераций', 'share of pixels that did not escape within max_iter iterations']
+  'discovery.metric.inside_fraction.help': ['доля пикселей, не покинувших радиус за max_iter итераций (описательная величина, не входит в score)', 'share of pixels that did not escape within max_iter iterations (descriptive, not part of the score)'],
+  'discovery.metric.dimension_r2': ['R² оценки D̂', 'R² of D̂'],
+  'discovery.metric.dimension_r2.help': ['качество линейной регрессии log N(s) от log(1/s) в оценке размерности; высокий R² не гарантирует правильный наклон (описательная величина)', 'quality of the log N(s) vs log(1/s) regression behind the dimension estimate; a high R² does not guarantee a correct slope (descriptive)'],
+  'discovery.metric.boundary_fraction': ['Доля границы', 'Boundary fraction'],
+  'discovery.metric.boundary_fraction.help': ['доля пикселей кадра, лежащих на границе множества (пиксели множества, соседние с дополнением): сколько «края» в кадре; описательная величина, не входит в score', 'share of frame pixels on the set boundary (set pixels next to the complement): how much "edge" the frame contains; descriptive, not part of the score'],
+  'discovery.notBeauty': ['Ни одна метрика не измеряет «красоту». Это численные свойства поля: высокий score означает лишь «больше структуры по выбранным критериям» и повод присмотреться, а не эстетическую или научную ценность.', 'None of the metrics measures “beauty”. They are numerical properties of the field: a high score only means “more structure by the chosen criteria” and a reason to look closer, not aesthetic or scientific value.'],
+  'discovery.descriptive': ['описат.', 'descr.'],
+  'discovery.compareShort': ['Сравнить', 'Compare'],
+  'discovery.compareSelect': ['Добавить кандидата №{rank} в сравнение', 'Add candidate #{rank} to the comparison'],
+  'discovery.compareHint2': ['Отметьте 2–4 кандидата, чтобы сравнить их рядом с таблицей метрик', 'Tick 2–4 candidates to compare them side by side with a metric table'],
+  'discovery.compareFull': ['В сравнении уже {n} кандидата — снимите отметку с одного из них', 'The comparison already holds {n} candidates — untick one first'],
+  'discovery.compareIntro': ['Отметьте до {n} кандидатов флажком «Сравнить», чтобы увидеть их рядом с таблицей всех метрик.', 'Tick up to {n} candidates with “Compare” to see them side by side with a table of all metrics.'],
+  'discovery.compareTitle': ['Сравнение кандидатов', 'Candidate comparison'],
+  'discovery.compareClear': ['Очистить', 'Clear'],
+  'discovery.compareNeedTwo': ['Отметьте ещё хотя бы одного кандидата.', 'Tick at least one more candidate.'],
+  'discovery.compareMetric': ['Метрика', 'Metric'],
+  'discovery.compareRemove': ['Убрать кандидата №{rank} из сравнения', 'Remove candidate #{rank} from the comparison'],
+  'discovery.compareNote': ['Выделено наибольшее значение score и взвешенных критериев — это «больше данного свойства», а не «лучше» или «красивее». Описательные величины не выделяются. D̂ — оценка box-counting на малом растре: смотрите на 95% доверительный интервал и число масштабов.', 'The largest score and weighted-criterion values are highlighted — that means “more of this property”, not “better” or “more beautiful”. Descriptive values are not highlighted. D̂ is a box-counting estimate on a small raster: look at the 95% confidence interval and the number of scales.'],
+  'discovery.ciHint': ['95% доверительный интервал наклона регрессии по {n} масштабам; он отражает только разброс точек вокруг прямой, а не смещение оценки из-за малого растра', '95% confidence interval of the regression slope over {n} scales; it reflects only the scatter around the line, not the bias caused by the small raster']
 };
 
 export default discovery;
