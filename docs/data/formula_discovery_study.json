@@ -1,0 +1,443 @@
+{
+ "criterion": "the true template is ranked first or among the equivalent ones; for an unreachable target the best IoU is below 0.9",
+ "engine": "ffengine-1.0.0",
+ "algorithm": {
+  "name": "inverse-search",
+  "version": "1.1"
+ },
+ "budget_per_family": 800,
+ "resolution": 64,
+ "seed": 42,
+ "families": [
+  "julia",
+  "multijulia3",
+  "multijulia4",
+  "multijulia_p",
+  "phoenix",
+  "multibrot"
+ ],
+ "targets": [
+  {
+   "id": "D1",
+   "truth": "julia",
+   "best": "julia",
+   "equivalent": [
+    "julia"
+   ],
+   "success": true,
+   "elapsed_s": 32.2,
+   "notes": [
+    "Сходство — описательная метрика, а не вероятность того, что формула «истинная»."
+   ],
+   "ranking": [
+    {
+     "rank": 1,
+     "family": "julia",
+     "formula": "z ↦ z² + c,  c = −0.1230 + 0.7450i",
+     "complexity": 2,
+     "loss": 0.09159449445671541,
+     "score": 0.11159449445671542,
+     "iou": 1.0
+    },
+    {
+     "rank": 2,
+     "family": "multijulia_p",
+     "formula": "z ↦ zᵖ + c,  c = −0.1232 + 0.7449i,  p = 2.000",
+     "complexity": 3,
+     "loss": 0.09779950018093503,
+     "score": 0.12779950018093503,
+     "iou": 0.9877819548872181
+    },
+    {
+     "rank": 3,
+     "family": "phoenix",
+     "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁,  c = −0.1076 + 0.6000i,  p = 0.0056 − 0.0962i",
+     "complexity": 4,
+     "loss": 0.33544894207140774,
+     "score": 0.3754489420714077,
+     "iou": 0.607041810751336
+    },
+    {
+     "rank": 4,
+     "family": "multijulia4",
+     "formula": "z ↦ z⁴ + c,  c = 0.6063 + 0.0865i",
+     "complexity": 3,
+     "loss": 0.4800159203955682,
+     "score": 0.5100159203955682,
+     "iou": 0.44517282479141834
+    },
+    {
+     "rank": 5,
+     "family": "multibrot",
+     "formula": "z₀ = 0, z ↦ zᵖ + c,  p = 7.345",
+     "complexity": 2,
+     "loss": 0.5236175800577629,
+     "score": 0.543617580057763,
+     "iou": 0.39496611810261373
+    },
+    {
+     "rank": 6,
+     "family": "multijulia3",
+     "formula": "z ↦ z³ + c,  c = −0.2319 − 0.6892i",
+     "complexity": 3,
+     "loss": 0.5537733012243162,
+     "score": 0.5837733012243163,
+     "iou": 0.36407185628742517
+    }
+   ]
+  },
+  {
+   "id": "D2",
+   "truth": "multijulia3",
+   "best": "multijulia3",
+   "equivalent": [
+    "multijulia3",
+    "multijulia_p"
+   ],
+   "success": true,
+   "elapsed_s": 33.0,
+   "notes": [
+    "Несколько шаблонов объясняют цель одинаково хорошо (в пределах допуска): z ↦ z³ + c,  c = 0.4003 + 0.3000i; z ↦ zᵖ + c,  c = 0.3998 + 0.3007i,  p = 3.000. Выбор между ними по одной маске невозможен.",
+    "Сходство — описательная метрика, а не вероятность того, что формула «истинная»."
+   ],
+   "ranking": [
+    {
+     "rank": 1,
+     "family": "multijulia3",
+     "formula": "z ↦ z³ + c,  c = 0.4003 + 0.3000i",
+     "complexity": 3,
+     "loss": 0.022969842739930912,
+     "score": 0.05296984273993091,
+     "iou": 1.0
+    },
+    {
+     "rank": 2,
+     "family": "multijulia_p",
+     "formula": "z ↦ zᵖ + c,  c = 0.3998 + 0.3007i,  p = 3.000",
+     "complexity": 3,
+     "loss": 0.02308519617784588,
+     "score": 0.05308519617784588,
+     "iou": 0.9997722614438624
+    },
+    {
+     "rank": 3,
+     "family": "phoenix",
+     "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁,  c = 0.0032 − 0.0049i,  p = 0.4000 + 0.3522i",
+     "complexity": 4,
+     "loss": 0.09684046803941188,
+     "score": 0.13684046803941188,
+     "iou": 0.8858418367346939
+    },
+    {
+     "rank": 4,
+     "family": "julia",
+     "formula": "z ↦ z² + c,  c = 0.0033 + 0.0230i",
+     "complexity": 2,
+     "loss": 0.19564850024315555,
+     "score": 0.21564850024315554,
+     "iou": 0.7554520037278658
+    },
+    {
+     "rank": 5,
+     "family": "multijulia4",
+     "formula": "z ↦ z⁴ + c,  c = −0.0439 + 0.0493i",
+     "complexity": 3,
+     "loss": 0.19476287356908994,
+     "score": 0.22476287356908994,
+     "iou": 0.7547064305684995
+    },
+    {
+     "rank": 6,
+     "family": "multibrot",
+     "formula": "z₀ = 0, z ↦ zᵖ + c,  p = 6.830",
+     "complexity": 2,
+     "loss": 0.22294768953059435,
+     "score": 0.24294768953059434,
+     "iou": 0.7231819151204948
+    }
+   ]
+  },
+  {
+   "id": "D3",
+   "truth": "multijulia4",
+   "best": "multijulia4",
+   "equivalent": [
+    "multijulia4",
+    "multijulia_p"
+   ],
+   "success": true,
+   "elapsed_s": 28.4,
+   "notes": [
+    "Несколько шаблонов объясняют цель одинаково хорошо (в пределах допуска): z ↦ z⁴ + c,  c = −0.6000 + 0.1984i; z ↦ zᵖ + c,  c = −0.6008 + 0.1998i,  p = 4.000. Выбор между ними по одной маске невозможен.",
+    "Сходство — описательная метрика, а не вероятность того, что формула «истинная»."
+   ],
+   "ranking": [
+    {
+     "rank": 1,
+     "family": "multijulia4",
+     "formula": "z ↦ z⁴ + c,  c = −0.6000 + 0.1984i",
+     "complexity": 3,
+     "loss": 0.0240431348652429,
+     "score": 0.0540431348652429,
+     "iou": 1.0
+    },
+    {
+     "rank": 2,
+     "family": "multijulia_p",
+     "formula": "z ↦ zᵖ + c,  c = −0.6008 + 0.1998i,  p = 4.000",
+     "complexity": 3,
+     "loss": 0.02404816583705921,
+     "score": 0.05404816583705921,
+     "iou": 1.0
+    },
+    {
+     "rank": 3,
+     "family": "julia",
+     "formula": "z ↦ z² + c,  c = −0.1693 + 0.0699i",
+     "complexity": 2,
+     "loss": 0.1762917735102762,
+     "score": 0.19629177351027619,
+     "iou": 0.7809119010819165
+    },
+    {
+     "rank": 4,
+     "family": "phoenix",
+     "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁,  c = −0.1524 + 0.0746i,  p = 0.1091 − 0.0670i",
+     "complexity": 4,
+     "loss": 0.17394763553571774,
+     "score": 0.21394763553571775,
+     "iou": 0.7838571982925883
+    },
+    {
+     "rank": 5,
+     "family": "multijulia3",
+     "formula": "z ↦ z³ + c,  c = −0.0193 − 0.0039i",
+     "complexity": 3,
+     "loss": 0.20042307582610902,
+     "score": 0.23042307582610902,
+     "iou": 0.7478912839737581
+    },
+    {
+     "rank": 6,
+     "family": "multibrot",
+     "formula": "z₀ = 0, z ↦ zᵖ + c,  p = 6.346",
+     "complexity": 2,
+     "loss": 0.2224751702899711,
+     "score": 0.2424751702899711,
+     "iou": 0.7234408602150537
+    }
+   ]
+  },
+  {
+   "id": "D4",
+   "truth": "phoenix",
+   "best": "phoenix",
+   "equivalent": [
+    "phoenix"
+   ],
+   "success": true,
+   "elapsed_s": 29.4,
+   "notes": [
+    "Ни один шаблон библиотеки не воспроизводит цель (лучший IoU 0.277).",
+    "Сходство — описательная метрика, а не вероятность того, что формула «истинная»."
+   ],
+   "ranking": [
+    {
+     "rank": 1,
+     "family": "phoenix",
+     "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁,  c = 0.5986 − 0.0131i,  p = −0.5668 + 0.0067i",
+     "complexity": 4,
+     "loss": 0.6646394602493191,
+     "score": 0.7046394602493191,
+     "iou": 0.2768334142787761
+    },
+    {
+     "rank": 2,
+     "family": "julia",
+     "formula": "z ↦ z² + c,  c = 0.3275 + 0.4009i",
+     "complexity": 2,
+     "loss": 0.7693393712817138,
+     "score": 0.7893393712817138,
+     "iou": 0.18838862559241706
+    },
+    {
+     "rank": 3,
+     "family": "multijulia_p",
+     "formula": "z ↦ zᵖ + c,  c = 0.3620 + 0.4930i,  p = 2.323",
+     "complexity": 3,
+     "loss": 0.760534236994111,
+     "score": 0.7905342369941111,
+     "iou": 0.18941326530612246
+    },
+    {
+     "rank": 4,
+     "family": "multibrot",
+     "formula": "z₀ = 0, z ↦ zᵖ + c,  p = 3.667",
+     "complexity": 2,
+     "loss": 0.781478465440534,
+     "score": 0.801478465440534,
+     "iou": 0.16620305980528513
+    },
+    {
+     "rank": 5,
+     "family": "multijulia4",
+     "formula": "z ↦ z⁴ + c,  c = −0.0823 − 0.6891i",
+     "complexity": 3,
+     "loss": 0.8085474136450841,
+     "score": 0.8385474136450841,
+     "iou": 0.14941242305540012
+    },
+    {
+     "rank": 6,
+     "family": "multijulia3",
+     "formula": "z ↦ z³ + c,  c = −0.0144 + 0.1696i",
+     "complexity": 3,
+     "loss": 0.8370966132858982,
+     "score": 0.8670966132858983,
+     "iou": 0.11776447105788423
+    }
+   ]
+  },
+  {
+   "id": "D5",
+   "truth": "multibrot",
+   "best": "multibrot",
+   "equivalent": [
+    "multibrot"
+   ],
+   "success": true,
+   "elapsed_s": 28.4,
+   "notes": [
+    "Сходство — описательная метрика, а не вероятность того, что формула «истинная»."
+   ],
+   "ranking": [
+    {
+     "rank": 1,
+     "family": "multibrot",
+     "formula": "z₀ = 0, z ↦ zᵖ + c,  p = 5.044",
+     "complexity": 2,
+     "loss": 0.07121703349730468,
+     "score": 0.09121703349730469,
+     "iou": 0.9421866056096165
+    },
+    {
+     "rank": 2,
+     "family": "multijulia4",
+     "formula": "z ↦ z⁴ + c,  c = 0.5570 − 0.3435i",
+     "complexity": 3,
+     "loss": 0.1680308963137005,
+     "score": 0.1980308963137005,
+     "iou": 0.7956064947468959
+    },
+    {
+     "rank": 3,
+     "family": "multijulia_p",
+     "formula": "z ↦ zᵖ + c,  c = 0.5750 − 0.3439i,  p = 4.003",
+     "complexity": 3,
+     "loss": 0.16886267288290757,
+     "score": 0.19886267288290757,
+     "iou": 0.7945802080812969
+    },
+    {
+     "rank": 4,
+     "family": "julia",
+     "formula": "z ↦ z² + c,  c = 0.2465 + 0.0000i",
+     "complexity": 2,
+     "loss": 0.25360472495056396,
+     "score": 0.273604724950564,
+     "iou": 0.6912133891213389
+    },
+    {
+     "rank": 5,
+     "family": "phoenix",
+     "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁,  c = −0.0146 − 0.0785i,  p = −0.8000 − 0.4000i",
+     "complexity": 4,
+     "loss": 0.2376285982585576,
+     "score": 0.27762859825855757,
+     "iou": 0.7086574654956085
+    },
+    {
+     "rank": 6,
+     "family": "multijulia3",
+     "formula": "z ↦ z³ + c,  c = −0.0306 + 0.4844i",
+     "complexity": 3,
+     "loss": 0.28246381774178386,
+     "score": 0.3124638177417839,
+     "iou": 0.6525
+    }
+   ]
+  },
+  {
+   "id": "D6",
+   "truth": null,
+   "best": "multijulia_p",
+   "equivalent": [
+    "multijulia_p",
+    "multijulia4"
+   ],
+   "success": true,
+   "elapsed_s": 160.0,
+   "notes": [
+    "Несколько шаблонов объясняют цель одинаково хорошо (в пределах допуска): z ↦ zᵖ + c,  c = 0.4681 − 0.2060i,  p = 4.139; z ↦ z⁴ + c,  c = 0.4480 + 0.2194i. Выбор между ними по одной маске невозможен.",
+    "Ни один шаблон библиотеки не воспроизводит цель (лучший IoU 0.880).",
+    "Сходство — описательная метрика, а не вероятность того, что формула «истинная»."
+   ],
+   "ranking": [
+    {
+     "rank": 1,
+     "family": "multijulia_p",
+     "formula": "z ↦ zᵖ + c,  c = 0.4681 − 0.2060i,  p = 4.139",
+     "complexity": 3,
+     "loss": 0.09899856744149177,
+     "score": 0.12899856744149177,
+     "iou": 0.8796336676842564
+    },
+    {
+     "rank": 2,
+     "family": "multijulia4",
+     "formula": "z ↦ z⁴ + c,  c = 0.4480 + 0.2194i",
+     "complexity": 3,
+     "loss": 0.10075414011535894,
+     "score": 0.13075414011535894,
+     "iou": 0.8780276816608996
+    },
+    {
+     "rank": 3,
+     "family": "multibrot",
+     "formula": "z₀ = 0, z ↦ zᵖ + c,  p = 4.962",
+     "complexity": 2,
+     "loss": 0.15471920433729952,
+     "score": 0.1747192043372995,
+     "iou": 0.8084901109503135
+    },
+    {
+     "rank": 4,
+     "family": "julia",
+     "formula": "z ↦ z² + c,  c = 0.1750 − 0.0053i",
+     "complexity": 2,
+     "loss": 0.15943387135159626,
+     "score": 0.17943387135159625,
+     "iou": 0.802008032128514
+    },
+    {
+     "rank": 5,
+     "family": "phoenix",
+     "formula": "zₙ₊₁ = zₙ² + c + p·zₙ₋₁,  c = 0.1791 + 0.0207i,  p = −0.0112 − 0.0684i",
+     "complexity": 4,
+     "loss": 0.15935076092907585,
+     "score": 0.19935076092907586,
+     "iou": 0.8027320208919244
+    },
+    {
+     "rank": 6,
+     "family": "multijulia3",
+     "formula": "z ↦ z³ + c,  c = 0.0009 − 0.1466i",
+     "complexity": 3,
+     "loss": 0.1768501896125904,
+     "score": 0.2068501896125904,
+     "iou": 0.7779953014878622
+    }
+   ]
+  }
+ ]
+}

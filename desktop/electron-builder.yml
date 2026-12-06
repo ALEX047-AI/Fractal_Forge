@@ -1,0 +1,102 @@
+# Installers and packages for the FractalForge desktop app.
+# The packaged server (PyInstaller one-dir build) must exist at
+# ../build/pyinstaller/dist/fractalforge-server before running electron-builder.
+appId: org.sukharev-engineering-lab.fractalforge
+productName: FractalForge
+copyright: Copyright © 2026 Sukharev Engineering Lab
+directories:
+  output: ../build/desktop
+  buildResources: build
+files:
+  - src/**/*
+  - build/icon.png
+  - package.json
+extraResources:
+  - from: ../build/pyinstaller/dist/fractalforge-server
+    to: server
+    filter: ["**/*"]
+  - from: build/icon.png
+    to: app-icon.png
+asar: true
+artifactName: FractalForge-${version}-${os}-${arch}.${ext}
+
+win:
+  icon: build/icon.ico
+  # applies to the zip (portable) target; nsis and msi name their own artifacts
+  artifactName: FractalForge-${version}-windows-x64-portable.${ext}
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: msi
+      arch: [x64]
+    - target: zip
+      arch: [x64]
+  # Installers are not code-signed (no certificate); Windows SmartScreen will warn on first run.
+  signAndEditExecutable: true
+nsis:
+  artifactName: FractalForge-${version}-windows-x64-setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: FractalForge
+  # User data lives in %APPDATA%\FractalForge and is kept on uninstall so projects survive updates.
+  deleteAppDataOnUninstall: false
+  installerLanguages: [en_US, ru_RU]
+  language: "1049"
+  multiLanguageInstaller: true
+msi:
+  artifactName: FractalForge-${version}-windows-x64.${ext}
+  oneClick: false
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: FractalForge
+
+linux:
+  icon: build/icon.png
+  # No personal e-mail in package metadata: point users to the project's issue tracker instead.
+  maintainer: Sukharev Engineering Lab <https://github.com/ALEX047-AI/Fractal_Forge/issues>
+  vendor: Sukharev Engineering Lab
+  # applies to tar.gz (used by PKGBUILD); the other targets name their own artifacts
+  artifactName: fractalforge-${version}-linux-x64.${ext}
+  category: Education
+  executableName: fractalforge
+  synopsis: Fractal geometry research and visualisation environment
+  description: >-
+    FractalForge renders and analyses fractals: interactive Mandelbrot, Julia and
+    16 more families, box-counting dimension, inverse fractal design and Formula Lab.
+  desktop:
+    entry:
+      Name: FractalForge
+      Comment: Fractal geometry research and visualisation
+      Comment[ru]: Исследование и визуализация фрактальной геометрии
+      Categories: Education;Science;Math;Graphics;
+      StartupWMClass: FractalForge
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+    - target: pacman
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+appImage:
+  artifactName: FractalForge-${version}-linux-x86_64.${ext}
+deb:
+  artifactName: fractalforge_${version}_amd64.${ext}
+  packageCategory: science
+  priority: optional
+  # Chromium links libasound.so.2; the package was renamed libasound2t64 in Ubuntu 24.04 and Debian 13,
+  # so accept either name.
+  depends: [libgtk-3-0 | libgtk-3-0t64, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0 | libatspi2.0-0t64, libuuid1, libsecret-1-0, libgbm1, libasound2t64 | libasound2]
+pacman:
+  artifactName: fractalforge-${version}-1-x86_64.pkg.tar.zst
+  depends: [gtk3, nss, libxss, libxtst, xdg-utils, at-spi2-core, util-linux-libs, libsecret, mesa, alsa-lib]
+rpm:
+  artifactName: fractalforge-${version}-1.x86_64.${ext}
+  depends: [gtk3, nss, libXScrnSaver, libXtst, xdg-utils, at-spi2-core, libuuid, libsecret, mesa-libgbm, alsa-lib]

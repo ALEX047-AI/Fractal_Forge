@@ -1,0 +1,49 @@
+name: Build Windows
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ["release/**", "feature/windows-packaging"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - name: Python dependencies
+        run: pip install -r requirements.txt pyinstaller
+      - name: Frontend build
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Package the server (PyInstaller)
+        run: pyinstaller packaging/pyinstaller/fractalforge-server.spec --noconfirm --distpath build/pyinstaller/dist --workpath build/pyinstaller/work
+      - name: Smoke-test the packaged server
+        run: python packaging/smoke/smoke_server.py "${{ github.workspace }}\build\pyinstaller\dist\fractalforge-server\fractalforge-server.exe"
+      - name: Build installers (NSIS, MSI, portable ZIP)
+        working-directory: desktop
+        run: npm ci && npx electron-builder --win --x64 --publish never
+      - name: Install silently, smoke-test the installed app, uninstall
+        shell: pwsh
+        run: ./packaging/windows/test-install.ps1 -Installer (Get-ChildItem build/desktop/*-setup.exe).FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            build/desktop/*-setup.exe
+            build/desktop/*.msi
+            build/desktop/*-portable.zip
+          if-no-files-found: error
+          retention-days: 14

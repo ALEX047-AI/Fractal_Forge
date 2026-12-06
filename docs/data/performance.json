@@ -1,0 +1,59 @@
+{
+ "machine": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "python": "3.12.10",
+ "os": "Windows-11-10.0.26300-SP0",
+ "cold_start_s": 6.61,
+ "rss_mb_idle": null,
+ "first_render_after_start_ms": 587.4,
+ "render_1280x800": {
+  "mandelbrot_250": {
+   "median_ms": 233.3,
+   "min_ms": 199.8,
+   "runs": 3
+  },
+  "mandelbrot_1000": {
+   "median_ms": 281.6,
+   "min_ms": 246.5,
+   "runs": 3
+  },
+  "julia_500": {
+   "median_ms": 268.8,
+   "min_ms": 252.0,
+   "runs": 3
+  },
+  "burningship_250": {
+   "median_ms": 242.6,
+   "min_ms": 241.4,
+   "runs": 3
+  },
+  "formula_cubic_250": {
+   "median_ms": 384.8,
+   "min_ms": 308.2,
+   "runs": 3
+  },
+  "sierpinski": {
+   "median_ms": 290.9,
+   "min_ms": 241.7,
+   "runs": 3
+  }
+ },
+ "research_boxcount_sierpinski_1024": {
+  "median_ms": 150.2,
+  "min_ms": 121.0,
+  "runs": 2
+ },
+ "inverse_julia_1500_evals": {
+  "median_ms": 2520.7,
+  "min_ms": 2510.1,
+  "runs": 2
+ },
+ "export_png_4096": {
+  "median_ms": 2934.3,
+  "min_ms": 2934.3,
+  "runs": 1
+ },
+ "rss_mb_after": 325.4,
+ "peak_working_set_mb": 463.9,
+ "memory_note": "Windows: venv python.exe — лаунчер (4 МБ); память измерена у дочернего процесса uvicorn (Get-CimInstance Win32_Process), после всех замеров",
+ "cpu": "12th Gen Intel(R) Core(TM) i5-1235U, 10 ядер / 12 потоков, 31.7 ГБ ОЗУ, Intel UHD Graphics"
+}

@@ -1,0 +1,42 @@
+# Object file
+*.o
+
+# Ada Library Information
+*.ali
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+
+# Runtime data (projects, library, exports, job results)
+/data/
+exports/
+
+# Local artefacts
+*.log
+.env
+.env.*
+screenshots/tmp/
+dist_archives/
+
+# Local tool configuration
+.claude/
+
+# Launcher logs
+logs/
+
+# Build outputs (installers, PyInstaller) and desktop dependencies
+/build/
+desktop/node_modules/

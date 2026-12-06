@@ -1,0 +1,720 @@
+{
+ "criteria": {
+  "exact": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+  "lowres": "|Δc| ≤ 0.01 и IoU ≥ 0.97",
+  "aligned": "|Δc| ≤ 0.02 и IoU ≥ 0.90 (положение и масштаб цели неизвестны)",
+  "noise": "|Δc| ≤ 0.01 и IoU с чистой (незашумлённой) маской ≥ 0.95",
+  "edited": "защищённая область сохранена (ошибка ≤ 5 %) и при ошибке в изменённой области > 10 % выдано предупреждение",
+  "unreachable": "алгоритм сообщает о недостижимости (reachable = false, лучший IoU < 0.90)",
+  "ambiguous": "|Δc| ≤ 0.03 и (сообщено о неоднозначности или IoU ≥ 0.98)",
+  "family": "выбрано верное семейство и |Δc| ≤ 0.01"
+ },
+ "experiments": [
+  {
+   "id": "E01",
+   "title": "Базилика c = −1",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -1.0,
+    0.0
+   ],
+   "recovered": [
+    -1.0000105885,
+    2.874e-06
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −1.0000 + 0.0000i",
+   "loss": 0.07227938178863884,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0723 против 0.1518."
+   ],
+   "evaluations": 1492,
+   "elapsed_s": 8.53,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 1.0971609191365702e-05,
+   "baseline": {
+    "loss": 0.1518497117623148,
+    "iou": 0.8580980683506686,
+    "param_error": 0.04333170493240126,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E02",
+   "title": "Кролик Дуади c = −0.123 + 0.745i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.123,
+    0.745
+   ],
+   "recovered": [
+    -0.123006618,
+    0.7450017982
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.1230 + 0.7450i",
+   "loss": 0.09685704045557507,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0969 против 0.2303."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 7.29,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 6.8579477425865896e-06,
+   "baseline": {
+    "loss": 0.23033457984985908,
+    "iou": 0.7611364433532094,
+    "param_error": 0.03410271003511196,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E03",
+   "title": "c = 0.3 + 0.5i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    0.3,
+    0.5
+   ],
+   "recovered": [
+    0.2999999974,
+    0.5000000078
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = 0.3000 + 0.5000i",
+   "loss": 0.14352180961716052,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.1435 против 0.3930."
+   ],
+   "evaluations": 1496,
+   "elapsed_s": 8.25,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 8.221921894555963e-09,
+   "baseline": {
+    "loss": 0.3930380517890061,
+    "iou": 0.5612478534630796,
+    "param_error": 0.04502741920088137,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E04",
+   "title": "Между узлами сетки c = −0.6123 + 0.4017i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.6123,
+    0.4017
+   ],
+   "recovered": [
+    -0.612300653,
+    0.4017003297
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.6123 + 0.4017i",
+   "loss": 0.07183105420258422,
+   "metrics": {
+    "iou": 0.9996942830938551,
+    "dice": 0.9998471181776487,
+    "pixel_accuracy": 0.9999457465277778,
+    "normalized_error": 0.0003058103975535168,
+    "boundary_mean_px": 0.0009049773755656109,
+    "boundary_hd95_px": 0.0,
+    "ssim": 0.9998247516184515,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0718 против 0.1801."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 10.03,
+   "success": true,
+   "iou": 0.9996942830938551,
+   "param_error": 7.315128776107488e-07,
+   "baseline": {
+    "loss": 0.18008451993329624,
+    "iou": 0.8092410944759938,
+    "param_error": 0.060235389070656856,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E05",
+   "title": "Между узлами сетки c = 0.1127 + 0.5713i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    0.1127,
+    0.5713
+   ],
+   "recovered": [
+    0.112671081,
+    0.571273273
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = 0.1127 + 0.5713i",
+   "loss": 0.055727527420753084,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0557 против 0.0679."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 12.17,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 3.9378180379526394e-05,
+   "baseline": {
+    "loss": 0.0678716243188842,
+    "iou": 0.9762219286657859,
+    "param_error": 0.004053228615444688,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E06",
+   "title": "Тонкая структура у границы M c = −0.8 + 0.156i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.8,
+    0.156
+   ],
+   "recovered": [
+    -0.7999999987,
+    0.1560000012
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.8000 + 0.1560i",
+   "loss": 0.3287302351604281,
+   "metrics": {
+    "iou": 0.9948453608247423,
+    "dice": 0.9974160206718347,
+    "pixel_accuracy": 0.9997829861111112,
+    "normalized_error": 0.005161290322580645,
+    "boundary_mean_px": 0.0041753653444676405,
+    "boundary_hd95_px": 0.0,
+    "ssim": 0.999245146903565,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.3287 против 0.6966."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 11.51,
+   "success": true,
+   "iou": 0.9948453608247423,
+   "param_error": 1.7691805907942837e-09,
+   "baseline": {
+    "loss": 0.6966357331724768,
+    "iou": 0.2661290322580645,
+    "param_error": 0.011274690647698097,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E07",
+   "title": "Другой масштаб и центр (известный вид) c = −0.3817 + 0.2433i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.3817,
+    0.2433
+   ],
+   "recovered": [
+    -0.3817871061,
+    0.2433568756
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.3818 + 0.2434i",
+   "loss": 0.028478877268009944,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0285 против 0.0420."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 18.14,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 0.00010403031544974146,
+   "baseline": {
+    "loss": 0.04197883629261094,
+    "iou": 0.976541463192004,
+    "param_error": 0.03151097572586425,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E08",
+   "title": "Цель 256 px, поиск на 64 px, c = −1.1 + 0.2i",
+   "kind": "lowres",
+   "criterion": "|Δc| ≤ 0.01 и IoU ≥ 0.97",
+   "truth": [
+    -1.1,
+    0.2
+   ],
+   "recovered": [
+    -1.0999983137,
+    0.2000005482
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −1.1000 + 0.2000i",
+   "loss": 0.10092311621886589,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.1009 против 0.1782."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 25.09,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 1.7731697409580425e-06,
+   "baseline": {
+    "loss": 0.1782249629643907,
+    "iou": 0.8514120667522465,
+    "param_error": 0.01439229990033355,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E09",
+   "title": "Неизвестные положение и масштаб (выравнивание), c = −0.2",
+   "kind": "aligned",
+   "criterion": "|Δc| ≤ 0.02 и IoU ≥ 0.90 (положение и масштаб цели неизвестны)",
+   "truth": [
+    -0.2,
+    0.0
+   ],
+   "recovered": [
+    -0.1992984623,
+    -0.0002501247
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.1993 − 0.0003i",
+   "loss": 0.039437451199862514,
+   "metrics": {
+    "iou": 0.9996253980146095,
+    "dice": 0.9998126639190709,
+    "pixel_accuracy": 0.9999457465277778,
+    "normalized_error": 0.00037460198539052256,
+    "boundary_mean_px": 0.008583690987124463,
+    "boundary_hd95_px": 0.0,
+    "ssim": 0.9995114894350776,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0394 против 0.0598."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 17.33,
+   "success": true,
+   "iou": 0.9996253980146095,
+   "param_error": 0.0007447936023297906,
+   "baseline": {
+    "loss": 0.05977413600868174,
+    "iou": 0.9634929370757659,
+    "param_error": 0.052327436480689715,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E10",
+   "title": "Шум 5 % (соль-перец), кролик",
+   "kind": "noise",
+   "criterion": "|Δc| ≤ 0.01 и IoU с чистой (незашумлённой) маской ≥ 0.95",
+   "truth": [
+    -0.123,
+    0.745
+   ],
+   "recovered": [
+    -0.1230125926,
+    0.7450049026
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.1230 + 0.7450i",
+   "loss": 0.3032311803899155,
+   "metrics": {
+    "iou": 0.7151639344262295,
+    "dice": 0.8339307048984468,
+    "pixel_accuracy": 0.9509819878472222,
+    "normalized_error": 0.2949241064142321,
+    "boundary_mean_px": 11.562441033486422,
+    "boundary_hd95_px": 58.52349955359813,
+    "ssim": 0.17294453011276895,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": null,
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.715 < 0.9. Показаны ближайшие найденные решения.",
+    "Метод превзошёл базовый случайный поиск: 0.3032 против 0.3788."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 6.95,
+   "success": true,
+   "iou": 0.7151639344262295,
+   "param_error": 1.3513292031169787e-05,
+   "iou_clean": 1.0,
+   "baseline": {
+    "loss": 0.3787943089152652,
+    "iou": 0.5801495016611296,
+    "param_error": 0.03410271003511196,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E11",
+   "title": "Локальное изменение: удалена часть базилики, левая часть защищена",
+   "kind": "edited",
+   "criterion": "защищённая область сохранена (ошибка ≤ 5 %) и при ошибке в изменённой области > 10 % выдано предупреждение",
+   "truth": [
+    -1.0,
+    0.0
+   ],
+   "recovered": [
+    -1.0000103035,
+    2.9337e-06
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −1.0000 + 0.0000i",
+   "loss": 0.30386476647258,
+   "metrics": {
+    "iou": 0.8128447596532703,
+    "dice": 0.8967615735709629,
+    "pixel_accuracy": 0.9742296006944444,
+    "normalized_error": 0.23024721279689772,
+    "boundary_mean_px": 1.2570586612653432,
+    "boundary_hd95_px": 11.288855765355144,
+    "ssim": 0.9534757166804972,
+    "roi_error": 0.5688622754491018,
+    "outside_error": 0.0,
+    "protected_error": 0.0
+   },
+   "reachable": false,
+   "ambiguity": null,
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.813 < 0.9. Показаны ближайшие найденные решения.",
+    "Изменённую область не удалось воспроизвести точно (ошибка в области 56.9%). Семейство не позволяет менять только эту часть множества — попробуйте другие семейства.",
+    "Метод превзошёл базовый случайный поиск: 0.3039 против 0.3459."
+   ],
+   "evaluations": 1482,
+   "elapsed_s": 7.83,
+   "success": true,
+   "iou": 0.8128447596532703,
+   "param_error": 1.0713015819169492e-05,
+   "protected_error": 0.0,
+   "roi_error": 0.5688622754491018,
+   "warned": true,
+   "baseline": {
+    "loss": 0.34589397777452374,
+    "iou": 0.7079796264855688,
+    "param_error": 0.04333170493240126,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E12",
+   "title": "Недостижимая цель: квадрат",
+   "kind": "unreachable",
+   "criterion": "алгоритм сообщает о недостижимости (reachable = false, лучший IoU < 0.90)",
+   "truth": null,
+   "recovered": [
+    0.1860044099,
+    0.0184522075
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = 0.1860 + 0.0185i",
+   "loss": 0.17834175439362418,
+   "metrics": {
+    "iou": 0.8020014295925662,
+    "dice": 0.8901229670765569,
+    "pixel_accuracy": 0.9398871527777778,
+    "normalized_error": 0.2404513888888889,
+    "boundary_mean_px": 5.596230936225059,
+    "boundary_hd95_px": 14.0,
+    "ssim": 0.8529683692686437,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": null,
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.802 < 0.9. Показаны ближайшие найденные решения.",
+    "Метод превзошёл базовый случайный поиск: 0.1783 против 0.1806."
+   ],
+   "evaluations": 1465,
+   "elapsed_s": 7.9,
+   "success": true,
+   "iou": 0.8020014295925662,
+   "baseline": {
+    "loss": 0.18056979815756316,
+    "iou": 0.7996766079770032,
+    "param_error": null,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E13",
+   "title": "Зеркальная цель: c = −0.123 − 0.745i (сопряжённый кролик)",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.123,
+    -0.745
+   ],
+   "recovered": [
+    -0.1230079241,
+    -0.7450035284
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.1230 − 0.7450i",
+   "loss": 0.09685774795991874,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0969 против 0.2449."
+   ],
+   "evaluations": 1499,
+   "elapsed_s": 9.23,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 8.674155138667785e-06,
+   "baseline": {
+    "loss": 0.2448793692958092,
+    "iou": 0.7428256070640177,
+    "param_error": 0.03404207089520145,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E14",
+   "title": "Очень низкое разрешение цели 32 px",
+   "kind": "ambiguous",
+   "criterion": "|Δc| ≤ 0.03 и (сообщено о неоднозначности или IoU ≥ 0.98)",
+   "truth": [
+    -0.6123,
+    0.4017
+   ],
+   "recovered": [
+    -0.6120407457,
+    0.401713731
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.6120 + 0.4017i",
+   "loss": 0.1480199977168882,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.1480 против 0.2240."
+   ],
+   "evaluations": 1360,
+   "elapsed_s": 3.98,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 0.0002596176658655331,
+   "baseline": {
+    "loss": 0.22402180841211458,
+    "iou": 0.8476190476190476,
+    "param_error": 0.060235389070656856,
+    "evaluations": 1500
+   }
+  },
+  {
+   "id": "E15",
+   "title": "Выбор семейства: z³ + c среди {z² + c, z³ + c}, c = 0.4 + 0.3i",
+   "kind": "family",
+   "criterion": "выбрано верное семейство и |Δc| ≤ 0.01",
+   "truth": [
+    0.4,
+    0.3
+   ],
+   "recovered": [
+    0.4000385488,
+    0.2999656402
+   ],
+   "family": "multijulia3",
+   "formula": "z ↦ z³ + c,  c = 0.4000 + 0.3000i",
+   "loss": 0.04674471346329104,
+   "metrics": {
+    "iou": 1.0,
+    "dice": 1.0,
+    "pixel_accuracy": 1.0,
+    "normalized_error": 0.0,
+    "boundary_mean_px": 0.0,
+    "boundary_hd95_px": 0.0,
+    "ssim": 1.0,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [
+    "Метод превзошёл базовый случайный поиск: 0.0467 против 0.0679."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 11.07,
+   "success": true,
+   "iou": 1.0,
+   "param_error": 5.163918896998922e-05,
+   "baseline": {
+    "loss": 0.06791238629482041,
+    "iou": 0.9623505976095618,
+    "param_error": 0.04634652556648363,
+    "evaluations": 1500
+   }
+  }
+ ],
+ "summary": {
+  "passed": 15,
+  "total": 15,
+  "beats_baseline": 15,
+  "compared_with_baseline": 15,
+  "settings": {
+   "method": "multilevel",
+   "budget": 1500,
+   "seed": 42,
+   "resolution": 96,
+   "target_resolution": 192,
+   "base": {
+    "max_iter": 200,
+    "escape_radius": 4.0
+   },
+   "view": {
+    "center_x": 0.0,
+    "center_y": 0.0,
+    "span": 3.2,
+    "rotation": 0.0
+   }
+  },
+  "engine_version": "ffengine-1.0.0",
+  "machine": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "python": "3.12.10",
+  "total_elapsed_s": 169.2
+ }
+}
