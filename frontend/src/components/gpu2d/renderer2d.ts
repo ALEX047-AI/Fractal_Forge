@@ -3,6 +3,7 @@
  * Isolated from React so the rest of the app and the unit tests (jsdom, no
  * WebGL) do not depend on it. Pattern: components/studio3d/glRenderer.ts.
  */
+import { errorText } from '../../api/client';
 import { shaderSources2d, UNIFORMS_2D, type GLApi } from './shader2d';
 import { stripCount, type Uniforms2D } from './engine';
 
@@ -30,13 +31,13 @@ export function probeWebGL(): GLApi | null {
   try {
     if (typeof document === 'undefined') return null;
     const cv = document.createElement('canvas');
-    const gl2 = cv.getContext('webgl2') as WebGL2RenderingContext | null;
+    const gl2 = cv.getContext('webgl2');
     if (gl2) {
       probeCache = 'webgl2';
       gl2.getExtension('WEBGL_lose_context')?.loseContext();
       return probeCache;
     }
-    const gl1 = cv.getContext('webgl') as WebGLRenderingContext | null;
+    const gl1 = cv.getContext('webgl');
     if (gl1) {
       const hp = gl1.getShaderPrecisionFormat(gl1.FRAGMENT_SHADER, gl1.HIGH_FLOAT);
       probeCache = hp && hp.precision >= 23 ? 'webgl1' : null;
@@ -60,7 +61,14 @@ export class EscapeRenderer {
   private loc: Record<string, WebGLUniformLocation | null> = {};
   private pixel = new Uint8Array(4);
 
-  private constructor(canvas: HTMLCanvasElement, gl: GL, api: GLApi, program: WebGLProgram, buffer: WebGLBuffer | null, gpu: string) {
+  private constructor(
+    canvas: HTMLCanvasElement,
+    gl: GL,
+    api: GLApi,
+    program: WebGLProgram,
+    buffer: WebGLBuffer | null,
+    gpu: string
+  ) {
     this.canvas = canvas;
     this.gl = gl;
     this.api = api;
@@ -71,32 +79,42 @@ export class EscapeRenderer {
     for (const name of UNIFORMS_2D) this.loc[name] = gl.getUniformLocation(program, name);
   }
 
-  static create(canvas: HTMLCanvasElement, prefer: GLApi = 'webgl2'): { renderer: EscapeRenderer } | { failure: GLFailure2D } {
+  static create(
+    canvas: HTMLCanvasElement,
+    prefer: GLApi = 'webgl2'
+  ): { renderer: EscapeRenderer } | { failure: GLFailure2D } {
     const attrs: WebGLContextAttributes = {
-      antialias: false, depth: false, stencil: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'
+      antialias: false,
+      depth: false,
+      stencil: false,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
     };
     let gl: GL | null = null;
     let api: GLApi = prefer;
     try {
-      if (prefer === 'webgl2') gl = canvas.getContext('webgl2', attrs) as WebGL2RenderingContext | null;
+      if (prefer === 'webgl2') gl = canvas.getContext('webgl2', attrs);
       if (!gl) {
         api = 'webgl1';
-        gl = canvas.getContext('webgl', attrs) as WebGLRenderingContext | null;
+        gl = canvas.getContext('webgl', attrs);
       }
     } catch (e) {
-      return { failure: { reason: 'unsupported', log: String((e as Error)?.message || e) } };
+      return { failure: { reason: 'unsupported', log: errorText(e) } };
     }
     if (!gl) return { failure: { reason: 'unsupported', log: 'getContext("webgl2"/"webgl") returned null' } };
     if (api === 'webgl1') {
       const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
-      if (!hp || hp.precision < 23) return { failure: { reason: 'precision', log: 'no highp float in fragment shaders' } };
+      if (!hp || hp.precision < 23)
+        return { failure: { reason: 'precision', log: 'no highp float in fragment shaders' } };
     }
     const src = shaderSources2d(api);
     const vs = compile(gl, gl.VERTEX_SHADER, src.vertex);
     if (!vs.shader) return { failure: { reason: 'compile', log: `vertex: ${vs.log}` } };
     const fs = compile(gl, gl.FRAGMENT_SHADER, src.fragment);
     if (!fs.shader) return { failure: { reason: 'compile', log: `fragment: ${fs.log}` } };
-    const program = gl.createProgram();
+    // null when the context is lost (the DOM typings do not say so)
+    const program = gl.createProgram() as WebGLProgram | null;
     if (!program) return { failure: { reason: 'link', log: 'createProgram returned null' } };
     gl.attachShader(program, vs.shader);
     gl.attachShader(program, fs.shader);
@@ -162,11 +180,20 @@ export class EscapeRenderer {
       const l = this.loc[name];
       if (!l) continue;
       switch (v.type) {
-        case '1f': gl.uniform1f(l, v.value); break;
-        case '1i': gl.uniform1i(l, v.value); break;
-        case '2f': gl.uniform2f(l, v.value[0], v.value[1]); break;
-        case '3f': gl.uniform3f(l, v.value[0], v.value[1], v.value[2]); break;
-        default: break;
+        case '1f':
+          gl.uniform1f(l, v.value);
+          break;
+        case '1i':
+          gl.uniform1i(l, v.value);
+          break;
+        case '2f':
+          gl.uniform2f(l, v.value[0], v.value[1]);
+          break;
+        case '3f':
+          gl.uniform3f(l, v.value[0], v.value[1], v.value[2]);
+          break;
+        default:
+          break;
       }
     }
     const lutLoc = this.loc.uLut;

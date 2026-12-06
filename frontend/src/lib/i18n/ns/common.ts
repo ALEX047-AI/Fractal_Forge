@@ -5,7 +5,10 @@ const common: Dict = {
   'app.subtitle': ['Бесконечная геометрия', 'Infinite Geometry'],
   'app.lab': ['Sukharev Engineering Lab', 'Sukharev Engineering Lab'],
   'app.version': ['v1.0.0-rc.1', 'v1.0.0-rc.1'],
-  'app.backendDown': ['Сервер вычислений недоступен. Запустите backend (см. README).', 'Computation server is unreachable. Start the backend (see README).'],
+  'app.backendDown': [
+    'Сервер вычислений недоступен. Запустите backend (см. README).',
+    'Computation server is unreachable. Start the backend (see README).'
+  ],
   'app.retry': ['Повторить', 'Retry'],
   'app.loading': ['Загрузка каталога фракталов…', 'Loading fractal catalogue…'],
 
@@ -107,6 +110,7 @@ const common: Dict = {
   'common.cancelled': ['Отменено', 'Cancelled'],
   'common.failed': ['Не выполнено', 'Failed'],
 
+  'projects.defaultName': ['Мандельброт · базовый вид', 'Mandelbrot · base view'],
   'projects.created': ['Создан новый проект', 'New project created'],
   'projects.saved': ['Проект сохранён на сервере', 'Project saved on the server'],
   'projects.opened': ['Проект открыт', 'Project opened'],

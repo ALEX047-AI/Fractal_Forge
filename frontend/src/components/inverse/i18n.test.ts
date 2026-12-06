@@ -10,7 +10,10 @@ const sources = {
 const dynamicKeys = [
   'nav.inverse',
   ...['brush', 'eraser', 'fill', 'roi', 'roiRect', 'protect'].map((k) => `inverse.tool.${k}`),
-  ...['multilevel', 'differential_evolution', 'random'].flatMap((m) => [`inverse.method.${m}`, `inverse.method.${m}.help`]),
+  ...['multilevel', 'differential_evolution', 'random'].flatMap((m) => [
+    `inverse.method.${m}`,
+    `inverse.method.${m}.help`
+  ]),
   ...['none', 'similarity'].flatMap((a) => [`inverse.align.${a}`, `inverse.align.${a}.help`]),
   ...['side', 'slider', 'blink', 'diff'].map((m) => `inverse.cmp.${m}`),
   ...['what', 'masks', 'search', 'loss', 'candidates', 'mirror', 'reproducible'].map((k) => `inverse.help.${k}`),

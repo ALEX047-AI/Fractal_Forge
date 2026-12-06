@@ -15,12 +15,15 @@ NUMBER: ``12``, ``0.5``, ``.5``, ``1e-3``;  IMAG: ``2i``, ``0.5i``.
 Names: variables ``z``, ``c``, ``pixel``, constants ``i``, ``pi``, ``e`` and
 user parameters (``a``, ``b``, ``k1`` …).  Functions are an explicit whitelist.
 """
+
 from __future__ import annotations
 
 import math
 import re
 from dataclasses import dataclass, field
-from typing import Union
+from typing import Any
+
+from ..errors import FFError
 
 MAX_LENGTH = 300
 MAX_TOKENS = 200
@@ -28,9 +31,22 @@ MAX_NODES = 120
 MAX_DEPTH = 32
 
 FUNCTIONS: dict[str, int] = {
-    "sin": 1, "cos": 1, "tan": 1, "sinh": 1, "cosh": 1, "tanh": 1,
-    "exp": 1, "log": 1, "sqrt": 1, "abs": 1, "conj": 1, "re": 1, "im": 1,
-    "arg": 1, "recip": 1, "pow": 2,
+    "sin": 1,
+    "cos": 1,
+    "tan": 1,
+    "sinh": 1,
+    "cosh": 1,
+    "tanh": 1,
+    "exp": 1,
+    "log": 1,
+    "sqrt": 1,
+    "abs": 1,
+    "conj": 1,
+    "re": 1,
+    "im": 1,
+    "arg": 1,
+    "recip": 1,
+    "pow": 2,
 }
 CONSTANTS: dict[str, complex] = {"i": 1j, "pi": math.pi, "e": math.e}
 VARIABLES = ("z", "c", "pixel")
@@ -40,16 +56,22 @@ PARAM_NAME = re.compile(r"^[a-z][a-z0-9_]{0,15}$")
 _REPLACE = [("·", "*"), ("×", "*"), ("−", "-"), ("÷", "/"), ("²", "^2"), ("³", "^3"), ("**", "^")]
 
 
-class FormulaError(ValueError):
-    def __init__(self, message: str, position: int | None = None) -> None:
-        super().__init__(message)
-        self.message = message
+class FormulaError(FFError):
+    """Invalid formula; ``position`` is the character offset in the normalised text (or None)."""
+
+    def __init__(self, code: str, position: int | None = None, **params: Any) -> None:
+        super().__init__(code, **params)
         self.position = position
+
+    @property
+    def message(self) -> str:
+        """Russian text of the error (kept for callers that predate machine codes)."""
+        return str(self)
 
 
 @dataclass(frozen=True)
 class Token:
-    kind: str   # num | imag | name | op | end
+    kind: str  # num | imag | name | op | end
     text: str
     pos: int
     value: float = 0.0
@@ -68,26 +90,27 @@ class Var:
 @dataclass
 class Unary:
     op: str
-    arg: "Node"
+    arg: Node
 
 
 @dataclass
 class Binary:
     op: str
-    a: "Node"
-    b: "Node"
+    a: Node
+    b: Node
 
 
 @dataclass
 class Call:
     name: str
-    args: list["Node"] = field(default_factory=list)
+    args: list[Node] = field(default_factory=list)
 
 
-Node = Union[Num, Var, Unary, Binary, Call]
+Node = Num | Var | Unary | Binary | Call
 
 
 def normalize(src: str) -> str:
+    """Map typographic operators to ASCII and drop a ``lhs =`` prefix (``z_{n+1} = …``, ``f(z) = …``)."""
     s = src.strip()
     for a, b in _REPLACE:
         s = s.replace(a, b)
@@ -103,8 +126,9 @@ _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def tokenize(src: str) -> list[Token]:
+    """Split normalised text into tokens; raises :class:`FormulaError` with the offending position."""
     if len(src) > MAX_LENGTH:
-        raise FormulaError(f"Формула длиннее {MAX_LENGTH} символов")
+        raise FormulaError("formula_too_long", max=MAX_LENGTH)
     tokens: list[Token] = []
     i = 0
     while i < len(src):
@@ -117,9 +141,13 @@ def tokenize(src: str) -> list[Token]:
             text = m.group(0)
             value = float(text)
             if not math.isfinite(value):
-                raise FormulaError("Слишком большое число", i)
+                raise FormulaError("formula_number_too_large", i)
             j = m.end()
-            if j < len(src) and src[j] == "i" and not (j + 1 < len(src) and (src[j + 1].isalnum() or src[j + 1] == "_")):
+            if (
+                j < len(src)
+                and src[j] == "i"
+                and not (j + 1 < len(src) and (src[j + 1].isalnum() or src[j + 1] == "_"))
+            ):
                 tokens.append(Token("imag", text + "i", i, value))
                 i = j + 1
             else:
@@ -135,10 +163,9 @@ def tokenize(src: str) -> list[Token]:
             tokens.append(Token("op", ch, i))
             i += 1
             continue
-        raise FormulaError(f"Недопустимый символ «{ch}»", i)
-        # (unreachable)
+        raise FormulaError("formula_bad_char", i, char=ch)
     if len(tokens) > MAX_TOKENS:
-        raise FormulaError("Формула содержит слишком много элементов")
+        raise FormulaError("formula_too_many_tokens")
     tokens.append(Token("end", "", len(src)))
     return tokens
 
@@ -161,16 +188,17 @@ class _Parser:
     def expect(self, text: str) -> Token:
         tok = self.peek()
         if tok.text != text or tok.kind != "op":
-            found = tok.text or "конец формулы"
-            raise FormulaError(f"Ожидается «{text}», найдено «{found}»", tok.pos)
+            if tok.kind == "end":
+                raise FormulaError("formula_expected_at_end", tok.pos, expected=text)
+            raise FormulaError("formula_expected", tok.pos, expected=text, found=tok.text)
         return self.take()
 
     def node(self, n: Node, depth: int) -> Node:
         self.nodes += 1
         if self.nodes > MAX_NODES:
-            raise FormulaError("Формула слишком сложная (превышено число операций)")
+            raise FormulaError("formula_too_complex")
         if depth > MAX_DEPTH:
-            raise FormulaError("Слишком глубокая вложенность выражения")
+            raise FormulaError("formula_too_deep")
         return n
 
     def expr(self, d: int = 0) -> Node:
@@ -204,7 +232,7 @@ class _Parser:
 
     def primary(self, d: int) -> Node:
         if d > MAX_DEPTH:
-            raise FormulaError("Слишком глубокая вложенность выражения", self.peek().pos)
+            raise FormulaError("formula_too_deep", self.peek().pos)
         tok = self.take()
         if tok.kind == "num":
             return self.node(Num(complex(tok.value)), d)
@@ -214,7 +242,7 @@ class _Parser:
             name = tok.text
             if self.peek().kind == "op" and self.peek().text == "(":
                 if name not in FUNCTIONS:
-                    raise FormulaError(f"Неизвестная функция «{name}»", tok.pos)
+                    raise FormulaError("formula_unknown_function", tok.pos, name=name)
                 self.take()
                 args = [self.expr(d + 1)]
                 while self.peek().kind == "op" and self.peek().text == ",":
@@ -222,38 +250,38 @@ class _Parser:
                     args.append(self.expr(d + 1))
                 self.expect(")")
                 if len(args) != FUNCTIONS[name]:
-                    raise FormulaError(
-                        f"Функция «{name}» принимает аргументов: {FUNCTIONS[name]}", tok.pos)
+                    raise FormulaError("formula_arg_count", tok.pos, name=name, count=FUNCTIONS[name])
                 return self.node(Call(name, args), d)
             if name in FUNCTIONS:
-                raise FormulaError(f"После «{name}» ожидается «(»", tok.pos)
+                raise FormulaError("formula_paren_expected", tok.pos, name=name)
             if name in CONSTANTS:
                 return self.node(Num(CONSTANTS[name]), d)
             if name in VARIABLES or name in self.params:
                 return self.node(Var(name), d)
-            raise FormulaError(f"Неизвестная переменная «{name}»", tok.pos)
+            raise FormulaError("formula_unknown_variable", tok.pos, name=name)
         if tok.kind == "op" and tok.text == "(":
             n = self.expr(d + 1)
             self.expect(")")
             return n
         if tok.kind == "end":
-            raise FormulaError("Неожиданный конец формулы", tok.pos)
-        raise FormulaError(f"Неожиданный символ «{tok.text}»", tok.pos)
+            raise FormulaError("formula_unexpected_end", tok.pos)
+        raise FormulaError("formula_unexpected_token", tok.pos, token=tok.text)
 
 
 def parse(src: str, params: set[str] | None = None) -> Node:
+    """Parse ``src`` into an AST; ``params`` are the allowed user parameter names."""
     params = set(params or ())
     for name in params:
         if not PARAM_NAME.match(name) or name in RESERVED:
-            raise FormulaError(f"Недопустимое имя параметра «{name}»")
+            raise FormulaError("formula_bad_param_name", name=name)
     text = normalize(src)
     if not text:
-        raise FormulaError("Пустая формула", 0)
+        raise FormulaError("formula_empty", 0)
     parser = _Parser(tokenize(text), params)
     node = parser.expr()
     tail = parser.peek()
     if tail.kind != "end":
-        raise FormulaError(f"Лишний фрагмент «{tail.text}» после конца выражения", tail.pos)
+        raise FormulaError("formula_trailing", tail.pos, token=tail.text)
     return node
 
 
@@ -264,6 +292,7 @@ def to_text(n: Node) -> str:
     def fmt_num(v: complex) -> str:
         def f(x: float) -> str:
             return f"{x:.12g}"
+
         if v.imag == 0:
             return f(v.real)
         if v.real == 0:
@@ -283,7 +312,11 @@ def to_text(n: Node) -> str:
         p = prec[n.op]
         right_p = p + (0 if n.op == "^" else 1)
         left_p = p + (1 if n.op == "^" else 0)
-        s = f"{go(n.a, left_p)} {n.op} {go(n.b, right_p)}" if n.op in "+-" else f"{go(n.a, left_p)}{n.op}{go(n.b, right_p)}"
+        s = (
+            f"{go(n.a, left_p)} {n.op} {go(n.b, right_p)}"
+            if n.op in "+-"
+            else f"{go(n.a, left_p)}{n.op}{go(n.b, right_p)}"
+        )
         return f"({s})" if p < parent else s
 
     return go(n, 0)
@@ -315,6 +348,7 @@ def collect(n: Node) -> tuple[set[str], set[str], int]:
 
 def degree_in_z(n: Node) -> float | None:
     """Polynomial degree in ``z`` if the expression is a polynomial in z, else None."""
+
     def go(m: Node) -> float | None:
         if isinstance(m, Num):
             return 0.0

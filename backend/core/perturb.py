@@ -24,6 +24,7 @@ therefore suffices.  The escape test, the iteration count and the smooth value
 Kernels: a Numba JIT kernel (parallel over pixels) and a NumPy reference that
 iterates the still-active pixels vectorised (used with ``FF_DISABLE_JIT=1``).
 """
+
 from __future__ import annotations
 
 import math
@@ -32,71 +33,86 @@ from decimal import Decimal, InvalidOperation, localcontext
 
 import numpy as np
 
+from ..errors import FFError
 from . import jit
 from .cancel import NEVER, CancelToken
 
 HP_PATTERN = re.compile(r"^[+-]?(\d{1,7}(\.\d*)?|\.\d+)([eE][+-]?\d{1,4})?$")
 HP_MAX_LEN = 1100
+#: largest accepted |coordinate| of a high-precision centre
+HP_MAX_ABS = 1_000_000
 #: perturbation supports these families (quadratic maps)
 FAMILIES = ("mandelbrot", "julia")
 #: deepest view width accepted by the perturbation path (float64 deltas, see module doc)
 MIN_SPAN = 1e-290
+#: Pauldelbrot glitch criterion |Z_m + δ| < PAULDELBROT · |Z_m|
 PAULDELBROT = 1e-3
+#: fractional bits kept beyond the pixel size in the fixed-point reference orbit
+GUARD_BITS = 64
+#: the reference orbit runs to this multiple of the escape radius, so pixels escaping
+#: shortly after the centre still find reference points (rebasing handles the rest)
+REFERENCE_BAILOUT_FACTOR = 8.0
+#: token check interval of the (slow, pure Python) reference orbit
+_REFERENCE_CHECK_EVERY = 4096
 
 
 def parse_hp(s: str) -> Decimal:
-    """Validate and parse a decimal coordinate string (raises ValueError)."""
+    """Validate and parse a decimal coordinate string; raises :class:`FFError`."""
     if not isinstance(s, str) or len(s) > HP_MAX_LEN or not HP_PATTERN.match(s.strip()):
-        raise ValueError("Координата высокой точности должна быть десятичным числом (например, -0.74364388703715870475)")
+        raise FFError("hp_invalid")
     try:
         d = Decimal(s.strip())
-    except InvalidOperation as exc:  # pragma: no cover - regex already guards
-        raise ValueError("Некорректная десятичная координата") from exc
-    if not d.is_finite() or abs(d) > 1_000_000:
-        raise ValueError("Координата высокой точности вне диапазона ±1e6")
+    except InvalidOperation as exc:  # pragma: no cover - the regex already guards
+        raise FFError("hp_invalid") from exc
+    if not d.is_finite() or abs(d) > HP_MAX_ABS:
+        raise FFError("hp_out_of_range", max=HP_MAX_ABS)
     return d
 
 
 def precision_bits(span: float, width: int) -> int:
-    """Fractional bits for the reference orbit: pixel size + 64 guard bits."""
+    """Fractional bits for the reference orbit: pixel size + ``GUARD_BITS`` guard bits."""
     pixel = span / max(width, 1)
-    return int(math.ceil(-math.log2(pixel))) + 64 if pixel < 1 else 64
-
-
-def digits_for(span: float, width: int) -> int:
-    return int(math.ceil(precision_bits(span, width) * math.log10(2)))
+    return math.ceil(-math.log2(pixel)) + GUARD_BITS if pixel < 1 else GUARD_BITS
 
 
 def to_fixed(d: Decimal, bits: int) -> int:
     """Round ``d · 2^bits`` to the nearest integer exactly (Decimal → int)."""
     with localcontext() as ctx:
+        # 2^bits has bits·log10(2) ≈ 0.302·bits digits; add the integer part and a safety margin
         ctx.prec = max(60, int(bits * 0.302) + len(str(abs(int(d)))) + 30)
         return int((d * (Decimal(2) ** bits)).to_integral_value())
 
 
-def reference_orbit(cx: int, cy: int, zx: int, zy: int, bits: int, max_iter: int, bailout: float,
-                    token: CancelToken = NEVER) -> np.ndarray:
+def _square_add(zx: int, zy: int, cx: int, cy: int, bits: int) -> tuple[int, int]:
+    """One exact step z ← z² + c on fixed-point integers scaled by 2^bits."""
+    x2 = (zx * zx) >> bits
+    y2 = (zy * zy) >> bits
+    xy = (zx * zy) >> (bits - 1)  # 2·x·y
+    return x2 - y2 + cx, xy + cy
+
+
+def reference_orbit(
+    c: tuple[int, int], z0: tuple[int, int], bits: int, max_iter: int, bailout: float, *, token: CancelToken = NEVER
+) -> np.ndarray:
     """Exact fixed-point orbit z ← z² + c (all values scaled by 2^bits).
 
     Returns complex128 Z_0..Z_N, stopping after the first point with |Z|² > bailout²
     (that point is included) or after ``max_iter`` steps.
     """
+    cx, cy = c
+    zx, zy = z0
     one = 1 << bits
     lim = to_fixed(Decimal(repr(float(bailout) ** 2)), bits)
     out = np.empty(max_iter + 1, dtype=np.complex128)
     out[0] = complex(zx / one, zy / one)
     n = 1
     for i in range(1, max_iter + 1):
-        x2 = (zx * zx) >> bits
-        y2 = (zy * zy) >> bits
-        xy = (zx * zy) >> (bits - 1)
-        zx = x2 - y2 + cx
-        zy = xy + cy
+        zx, zy = _square_add(zx, zy, cx, cy, bits)
         out[i] = complex(zx / one, zy / one)
         n = i + 1
         if ((zx * zx + zy * zy) >> bits) > lim:
             break
-        if i % 4096 == 0:
+        if i % _REFERENCE_CHECK_EVERY == 0:
             token.check()
     return out[:n]
 
@@ -105,7 +121,7 @@ if jit.AVAILABLE:
     from numba import njit, prange
 
     @njit(parallel=True, cache=False, fastmath=False)
-    def _perturb_kernel(dcx, dcy, dzx, dzy, zr, zi, is_julia, max_iter, r2, log_r, smooth, rebase):
+    def _perturb_kernel(dcx, dcy, dzx, dzy, zr, zi, is_julia, max_iter, r2, log_r, smooth, rebase):  # noqa: PLR0917 - numba kernel
         n = dcx.size
         nref = zr.size
         mu = np.empty(n, dtype=np.float64)
@@ -163,7 +179,8 @@ if jit.AVAILABLE:
         return mu, glitch, rebases
 
 
-def _perturb_numpy(dcx, dcy, dzx, dzy, zr, zi, is_julia, max_iter, r2, log_r, smooth, rebase, token):
+def _perturb_numpy(dcx, dcy, dzx, dzy, zr, zi, is_julia, max_iter, r2, log_r, smooth, rebase, token):  # noqa: PLR0917 - mirrors _perturb_kernel
+    """NumPy reference of ``_perturb_kernel``: iterates the still-active pixels vectorised."""
     n = dcx.size
     nref = zr.size
     mu = np.full(n, np.nan)
@@ -223,73 +240,101 @@ def _perturb_numpy(dcx, dcy, dzx, dzy, zr, zi, is_julia, max_iter, r2, log_r, sm
     return mu, glitch, rebases
 
 
-def perturbation_field(family: str, cx_hp: Decimal, cy_hp: Decimal, du: np.ndarray, dv: np.ndarray,
-                       max_iter: int, escape_radius: float, smooth: bool = True, c_param: complex = 0j,
-                       span: float = 1.0, width: int = 1, token: CancelToken = NEVER, use_fast: bool = True,
-                       rebase: bool = True, reference: tuple[np.ndarray, int] | None = None):
+def perturbation_field(
+    family: str,
+    du: np.ndarray,
+    dv: np.ndarray,
+    max_iter: int,
+    escape_radius: float,
+    *,
+    reference: tuple[np.ndarray, int],
+    smooth: bool = True,
+    token: CancelToken = NEVER,
+    use_fast: bool = True,
+    rebase: bool = True,
+) -> tuple[np.ndarray, np.ndarray, dict[str, int]]:
     """Escape field from per-pixel offsets (du, dv) relative to the exact centre.
 
-    Returns ``(mu, inside, info)`` with the same conventions as ``escape_field``.
-    ``reference`` lets callers (bands of one image) reuse a computed orbit.
+    ``reference`` is ``(orbit, bits)`` from :func:`compute_reference` (one orbit
+    serves all bands of an image).  Returns ``(mu, inside, info)`` with the same
+    conventions as ``escape_field``; ``info`` counts glitches and rebases.
     """
     if family not in FAMILIES:
-        raise ValueError("Глубокий зум (perturbation) доступен для Мандельброта и Жюлиа")
+        raise FFError("deep_zoom_family")
     is_julia = family == "julia"
-    ref, bits = reference if reference is not None else compute_reference(
-        family, cx_hp, cy_hp, max_iter, escape_radius, c_param, span, width, token)
+    ref, bits = reference
     zr = np.ascontiguousarray(ref.real)
     zi = np.ascontiguousarray(ref.imag)
     shape = du.shape
     du = np.ascontiguousarray(du.ravel(), dtype=np.float64)
     dv = np.ascontiguousarray(dv.ravel(), dtype=np.float64)
     zeros = np.zeros_like(du)
+    # Mandelbrot: the pixel offset perturbs c (δ_0 = 0); Julia: it perturbs z_0 (δc = 0)
     if is_julia:
         dcx, dcy, dzx, dzy = zeros, zeros, du, dv
     else:
         dcx, dcy, dzx, dzy = du, dv, zeros, zeros
-    r2 = float(escape_radius) ** 2
-    log_r = math.log(escape_radius)
+    args = (dcx, dcy, dzx, dzy, zr, zi, is_julia, int(max_iter), float(escape_radius) ** 2, math.log(escape_radius))
     if jit.AVAILABLE and use_fast:
-        mu, glitch, rebases = _perturb_kernel(dcx, dcy, dzx, dzy, zr, zi, is_julia, int(max_iter), r2, log_r,
-                                              bool(smooth), bool(rebase))
+        mu, glitch, rebases = _perturb_kernel(*args, bool(smooth), bool(rebase))
     else:
-        mu, glitch, rebases = _perturb_numpy(dcx, dcy, dzx, dzy, zr, zi, is_julia, int(max_iter), r2, log_r,
-                                             bool(smooth), bool(rebase), token)
+        mu, glitch, rebases = _perturb_numpy(*args, bool(smooth), bool(rebase), token)
     mu = mu.reshape(shape)
-    info = {"reference_length": int(ref.size), "bits": int(bits), "digits": int(math.ceil(bits * math.log10(2))),
-            "glitches_detected": int((glitch > 0).sum()), "rebased_pixels": int((rebases > 0).sum()),
-            "rebases": int(rebases.sum())}
+    info = {
+        "reference_length": int(ref.size),
+        "bits": int(bits),
+        "digits": math.ceil(bits * math.log10(2)),
+        "glitches_detected": int((glitch > 0).sum()),
+        "rebased_pixels": int((rebases > 0).sum()),
+        "rebases": int(rebases.sum()),
+    }
     return mu, np.isnan(mu), info
 
 
-def compute_reference(family: str, cx_hp: Decimal, cy_hp: Decimal, max_iter: int, escape_radius: float,
-                      c_param: complex, span: float, width: int, token: CancelToken = NEVER) -> tuple[np.ndarray, int]:
+def _fixed_complex(v: complex, bits: int) -> tuple[int, int]:
+    return to_fixed(Decimal(repr(v.real)), bits), to_fixed(Decimal(repr(v.imag)), bits)
+
+
+def compute_reference(
+    family: str,
+    cx_hp: Decimal,
+    cy_hp: Decimal,
+    max_iter: int,
+    escape_radius: float,
+    *,
+    c_param: complex = 0j,
+    span: float,
+    width: int,
+    token: CancelToken = NEVER,
+) -> tuple[np.ndarray, int]:
+    """Reference orbit at the exact centre, with enough bits to resolve ``span / width``.
+
+    Returns ``(orbit, bits)`` for :func:`perturbation_field`.  For Julia sets the
+    centre is z_0 and ``c_param`` the constant; for Mandelbrot the centre is c.
+    """
     bits = precision_bits(span, width)
-    bail = max(escape_radius, 2.0) * 8
+    bail = max(escape_radius, 2.0) * REFERENCE_BAILOUT_FACTOR
+    centre = (to_fixed(cx_hp, bits), to_fixed(cy_hp, bits))
     if family == "julia":
-        ref = reference_orbit(to_fixed(Decimal(repr(c_param.real)), bits), to_fixed(Decimal(repr(c_param.imag)), bits),
-                              to_fixed(cx_hp, bits), to_fixed(cy_hp, bits), bits, max_iter, bail, token)
+        ref = reference_orbit(_fixed_complex(c_param, bits), centre, bits, max_iter, bail, token=token)
     else:
-        ref = reference_orbit(to_fixed(cx_hp, bits), to_fixed(cy_hp, bits), 0, 0, bits, max_iter, bail, token)
+        ref = reference_orbit(centre, (0, 0), bits, max_iter, bail, token=token)
     return ref, bits
 
 
-def direct_hp_escape(family: str, x: Decimal, y: Decimal, max_iter: int, escape_radius: float, bits: int,
-                     c_param: complex = 0j) -> int:
+def direct_hp_escape(
+    family: str, x: Decimal, y: Decimal, max_iter: int, escape_radius: float, *, bits: int, c_param: complex = 0j
+) -> int:
     """Escape iteration (0 = bounded) by direct fixed-point iteration — slow; for validation only."""
     if family == "julia":
         zx, zy = to_fixed(x, bits), to_fixed(y, bits)
-        cx, cy = to_fixed(Decimal(repr(c_param.real)), bits), to_fixed(Decimal(repr(c_param.imag)), bits)
+        cx, cy = _fixed_complex(c_param, bits)
     else:
         zx = zy = 0
         cx, cy = to_fixed(x, bits), to_fixed(y, bits)
     lim = to_fixed(Decimal(repr(float(escape_radius) ** 2)), bits)
     for i in range(1, max_iter + 1):
-        x2 = (zx * zx) >> bits
-        y2 = (zy * zy) >> bits
-        xy = (zx * zy) >> (bits - 1)
-        zx = x2 - y2 + cx
-        zy = xy + cy
+        zx, zy = _square_add(zx, zy, cx, cy, bits)
         if ((zx * zx + zy * zy) >> bits) > lim:
             return i
     return 0

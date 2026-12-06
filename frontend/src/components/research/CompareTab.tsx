@@ -33,9 +33,15 @@ export default function CompareTab() {
   const job = useJob<CompareResult>();
 
   const options = [
-    { value: 'studio', label: `${t('research.source.studio')} · ${label(spec(params.fractal)?.name) || params.fractal}` },
+    {
+      value: 'studio',
+      label: `${t('research.source.studio')} · ${label(spec(params.fractal)?.name) || params.fractal}`
+    },
     ...bookmarks.map((b) => ({ value: `bm:${b.id}`, label: `${t('research.cmp.bookmark')} · ${b.name}` })),
-    ...(catalog?.fractals || []).map((f) => ({ value: `fam:${f.id}`, label: `${t('research.cmp.reference')} · ${label(f.name)}` }))
+    ...(catalog?.fractals || []).map((f) => ({
+      value: `fam:${f.id}`,
+      label: `${t('research.cmp.reference')} · ${label(f.name)}`
+    }))
   ];
 
   const add = () => {
@@ -63,11 +69,14 @@ export default function CompareTab() {
     setItems((prev) => [...prev, { key, label: name, target, params: { ...p } }]);
   };
 
-  const update = (key: string, patch: Partial<Item>) => setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
+  const update = (key: string, patch: Partial<Item>) =>
+    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
 
   const start = async () => {
     const body = {
-      kind: 'compare', size, target,
+      kind: 'compare',
+      size,
+      target,
       items: items.map((it) => ({ ...it.params, label: it.label.trim() || it.params.fractal, target: it.target }))
     };
     const name = `${t('research.tab.compare')} · ${items.map((i) => i.label).join(' / ')}`.slice(0, 120);
@@ -80,15 +89,27 @@ export default function CompareTab() {
 
   const config = (
     <>
-      <ConfigSection title={t('research.cmp.items')} right={<span className="font-mono text-[10px] text-ff-mute">{items.length}/{MAX_ITEMS}</span>}>
+      <ConfigSection
+        title={t('research.cmp.items')}
+        right={
+          <span className="font-mono text-[10px] text-ff-mute">
+            {items.length}/{MAX_ITEMS}
+          </span>
+        }
+      >
         <div className="flex items-end gap-1.5">
           <div className="min-w-0 flex-1">
             <Field label={t('research.cmp.addFrom')}>
               <Select value={pick} onChange={setPick} options={options} ariaLabel={t('research.cmp.addFrom')} />
             </Field>
           </div>
-          <Button size="sm" icon={Plus} onClick={add} disabled={items.length >= MAX_ITEMS}
-            title={items.length >= MAX_ITEMS ? t('research.cmp.max') : t('common.add')}>
+          <Button
+            size="sm"
+            icon={Plus}
+            onClick={add}
+            disabled={items.length >= MAX_ITEMS}
+            title={items.length >= MAX_ITEMS ? t('research.cmp.max') : t('common.add')}
+          >
             {t('common.add')}
           </Button>
         </div>
@@ -98,13 +119,32 @@ export default function CompareTab() {
             {items.map((it) => (
               <div key={it.key} className="space-y-1 border border-ff-line bg-ff-bg/50 p-1.5">
                 <div className="flex items-center gap-1">
-                  <TextInput value={it.label} onChange={(e) => update(it.key, { label: e.target.value })} aria-label={t('research.cmp.label')} maxLength={60} />
-                  <IconButton icon={Trash2} label={t('common.remove')} onClick={() => setItems((prev) => prev.filter((x) => x.key !== it.key))} />
+                  <TextInput
+                    value={it.label}
+                    onChange={(e) => update(it.key, { label: e.target.value })}
+                    aria-label={t('research.cmp.label')}
+                    maxLength={60}
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    label={t('common.remove')}
+                    onClick={() => setItems((prev) => prev.filter((x) => x.key !== it.key))}
+                  />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-ff-mute">{it.params.fractal} · it={it.params.max_iter}</span>
-                  <Select value={it.target} onChange={(v) => update(it.key, { target: v })} className="w-[120px]" ariaLabel={t('research.target')}
-                    options={(['boundary', 'set', 'exterior'] as ResearchTarget[]).map((o) => ({ value: o, label: t(`research.target.${o}`) }))} />
+                  <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-ff-mute">
+                    {it.params.fractal} · it={it.params.max_iter}
+                  </span>
+                  <Select
+                    value={it.target}
+                    onChange={(v) => update(it.key, { target: v })}
+                    className="w-[120px]"
+                    ariaLabel={t('research.target')}
+                    options={(['boundary', 'set', 'exterior'] as ResearchTarget[]).map((o) => ({
+                      value: o,
+                      label: t(`research.target.${o}`)
+                    }))}
+                  />
                 </div>
               </div>
             ))}
@@ -114,19 +154,33 @@ export default function CompareTab() {
         )}
       </ConfigSection>
       <ConfigSection title={t('research.cfg.raster')}>
-        <TargetField value={target} onChange={(v) => {
-          setTarget(v);
-          setItems((prev) => prev.map((it) => ({ ...it, target: v })));
-        }} />
+        <TargetField
+          value={target}
+          onChange={(v) => {
+            setTarget(v);
+            setItems((prev) => prev.map((it) => ({ ...it, target: v })));
+          }}
+        />
         <Hint>{t('research.cmp.targetHint')}</Hint>
         <Field label={t('research.resolution')}>
-          <Select value={String(size)} onChange={(v) => setSize(Number(v))} ariaLabel={t('research.resolution')}
-            options={SIZES.map((s) => ({ value: String(s), label: `${s} × ${s}` }))} />
+          <Select
+            value={String(size)}
+            onChange={(v) => setSize(Number(v))}
+            ariaLabel={t('research.resolution')}
+            options={SIZES.map((s) => ({ value: String(s), label: `${s} × ${s}` }))}
+          />
         </Field>
       </ConfigSection>
       <ConfigSection title={t('research.cfg.run')}>
-        <Button variant="primary" size="md" className="w-full" icon={Play} onClick={start} disabled={job.running || !items.length}
-          title={!items.length ? t('research.cmp.needItems') : undefined}>
+        <Button
+          variant="primary"
+          size="md"
+          className="w-full"
+          icon={Play}
+          onClick={start}
+          disabled={job.running || !items.length}
+          title={!items.length ? t('research.cmp.needItems') : undefined}
+        >
           {t('research.runStudy')}
         </Button>
         <JobBar job={job.job} running={job.running} error={job.error} onStop={job.stop} />
@@ -147,7 +201,11 @@ export default function CompareTab() {
         </>
       ) : (
         <section className="border border-ff-line bg-ff-panel">
-          <EmptyState icon={GitCompare} title={t('research.cmp.emptyTitle')} description={t('research.cmp.emptyText')} />
+          <EmptyState
+            icon={GitCompare}
+            title={t('research.cmp.emptyTitle')}
+            description={t('research.cmp.emptyText')}
+          />
         </section>
       )}
       <Methodology />

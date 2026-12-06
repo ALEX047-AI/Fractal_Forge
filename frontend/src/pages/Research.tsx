@@ -15,11 +15,23 @@ import ResolutionTab from '../components/research/ResolutionTab';
 import SensitivityTab from '../components/research/SensitivityTab';
 import StudiesTab from '../components/research/StudiesTab';
 import ValidationTab from '../components/research/ValidationTab';
-import { Chip, Tabs, cn } from '../components/ui';
+import { Chip, Tabs } from '../components/ui';
+import { cn } from '../lib/cn';
 import { useFF } from '../lib/store';
 
-type TabId = 'measure' | 'image' | 'batch' | 'studies' | 'resolution' | 'sensitivity' | 'compare' | 'validation' | 'experiments';
-const TABS: TabId[] = ['measure', 'image', 'batch', 'studies', 'resolution', 'sensitivity', 'compare', 'validation', 'experiments'];
+type TabId =
+  'measure' | 'image' | 'batch' | 'studies' | 'resolution' | 'sensitivity' | 'compare' | 'validation' | 'experiments';
+const TABS: TabId[] = [
+  'measure',
+  'image',
+  'batch',
+  'studies',
+  'resolution',
+  'sensitivity',
+  'compare',
+  'validation',
+  'experiments'
+];
 
 export default function Research() {
   const { t, experiments, health } = useFF();
@@ -37,24 +49,50 @@ export default function Research() {
         <div className="flex items-center gap-2 pb-1.5">
           <FlaskConical size={14} className="text-ff-accent" aria-hidden />
           <h1 className="text-[12.5px] font-semibold text-ff-ink">{t('nav.research')}</h1>
-          <Chip tone="neutral" title={t('research.engineHint')}>{health?.engine || '—'}</Chip>
+          <Chip tone="neutral" title={t('research.engineHint')}>
+            {health?.engine || '—'}
+          </Chip>
         </div>
         <div className="min-w-0 flex-1 [&>div]:border-b-0">
-          <Tabs value={tab} onChange={open}
-            items={TABS.map((id) => ({ value: id, label: id === 'experiments' ? `${t('research.tab.experiments')} (${experiments.length})` : t(`research.tab.${id}`) }))} />
+          <Tabs
+            value={tab}
+            onChange={open}
+            items={TABS.map((id) => ({
+              value: id,
+              label:
+                id === 'experiments'
+                  ? `${t('research.tab.experiments')} (${experiments.length})`
+                  : t(`research.tab.${id}`)
+            }))}
+          />
         </div>
       </div>
       {TABS.filter((id) => visited.has(id)).map((id) => (
-        <div key={id} className={cn('min-h-0 flex-1 flex-col', tab === id ? 'flex' : 'hidden')} role="tabpanel" aria-label={t(`research.tab.${id}`)}>
-          {id === 'measure' ? <MeasureTab />
-            : id === 'image' ? <ImageTab />
-              : id === 'batch' ? <BatchTab />
-                : id === 'studies' ? <StudiesTab />
-              : id === 'resolution' ? <ResolutionTab />
-                : id === 'sensitivity' ? <SensitivityTab />
-                  : id === 'compare' ? <CompareTab />
-                    : id === 'validation' ? <ValidationTab />
-                      : <ExperimentsTab />}
+        <div
+          key={id}
+          className={cn('min-h-0 flex-1 flex-col', tab === id ? 'flex' : 'hidden')}
+          role="tabpanel"
+          aria-label={t(`research.tab.${id}`)}
+        >
+          {id === 'measure' ? (
+            <MeasureTab />
+          ) : id === 'image' ? (
+            <ImageTab />
+          ) : id === 'batch' ? (
+            <BatchTab />
+          ) : id === 'studies' ? (
+            <StudiesTab />
+          ) : id === 'resolution' ? (
+            <ResolutionTab />
+          ) : id === 'sensitivity' ? (
+            <SensitivityTab />
+          ) : id === 'compare' ? (
+            <CompareTab />
+          ) : id === 'validation' ? (
+            <ValidationTab />
+          ) : (
+            <ExperimentsTab />
+          )}
         </div>
       ))}
     </div>

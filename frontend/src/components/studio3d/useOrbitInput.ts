@@ -48,9 +48,12 @@ export function useOrbitInput(
     return () => el.removeEventListener('wheel', onWheel);
   }, [elementRef]);
 
-  useEffect(() => () => {
-    if (idle.current) clearTimeout(idle.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (idle.current) clearTimeout(idle.current);
+    },
+    []
+  );
 
   return {
     onPointerDown: (e) => {
@@ -61,7 +64,7 @@ export function useOrbitInput(
     },
     onPointerMove: (e) => {
       const d = drag.current;
-      if (!d || d.id !== e.pointerId) return;
+      if (d?.id !== e.pointerId) return;
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       if (Math.abs(dx) + Math.abs(dy) < 1) return;
@@ -79,17 +82,36 @@ export function useOrbitInput(
       const step = e.shiftKey ? 15 : 5;
       let next: CameraState | null = null;
       switch (e.key) {
-        case 'ArrowLeft': next = { ...c, yaw: wrapDeg(c.yaw + step) }; break;
-        case 'ArrowRight': next = { ...c, yaw: wrapDeg(c.yaw - step) }; break;
-        case 'ArrowUp': next = { ...c, pitch: clamp(c.pitch + step, CAMERA_LIMITS.pitchMin, CAMERA_LIMITS.pitchMax) }; break;
-        case 'ArrowDown': next = { ...c, pitch: clamp(c.pitch - step, CAMERA_LIMITS.pitchMin, CAMERA_LIMITS.pitchMax) }; break;
-        case '+': case '=': case 'PageUp': next = dolly(c, -120); break;
-        case '-': case '_': case 'PageDown': next = dolly(c, 120); break;
-        case 'Home': case 'r': case 'R':
+        case 'ArrowLeft':
+          next = { ...c, yaw: wrapDeg(c.yaw + step) };
+          break;
+        case 'ArrowRight':
+          next = { ...c, yaw: wrapDeg(c.yaw - step) };
+          break;
+        case 'ArrowUp':
+          next = { ...c, pitch: clamp(c.pitch + step, CAMERA_LIMITS.pitchMin, CAMERA_LIMITS.pitchMax) };
+          break;
+        case 'ArrowDown':
+          next = { ...c, pitch: clamp(c.pitch - step, CAMERA_LIMITS.pitchMin, CAMERA_LIMITS.pitchMax) };
+          break;
+        case '+':
+        case '=':
+        case 'PageUp':
+          next = dolly(c, -120);
+          break;
+        case '-':
+        case '_':
+        case 'PageDown':
+          next = dolly(c, 120);
+          break;
+        case 'Home':
+        case 'r':
+        case 'R':
           e.preventDefault();
           onReset();
           return;
-        default: return;
+        default:
+          return;
       }
       e.preventDefault();
       cbRef.current.onChange(next, true);

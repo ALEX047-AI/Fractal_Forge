@@ -8,6 +8,8 @@
 export type Lang = 'ru' | 'en';
 export type Pair = [string, string];
 export type Dict = Record<string, Pair>;
+/** Signature of the `t` function provided by the store. */
+export type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 const modules = import.meta.glob<{ default: Dict }>('./ns/*.ts', { eager: true });
 
@@ -19,7 +21,7 @@ export const LANGS: { id: Lang; label: string; short: string }[] = [
 ];
 
 export function translate(lang: Lang, key: string, vars?: Record<string, string | number>): string {
-  const entry = DICT[key];
+  const entry = Object.prototype.hasOwnProperty.call(DICT, key) ? DICT[key] : undefined;
   let text = entry ? entry[lang === 'en' ? 1 : 0] : key;
   if (vars) {
     for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));

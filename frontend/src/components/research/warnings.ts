@@ -3,6 +3,7 @@
  * to i18n keys (with captured numbers) so they are shown in the UI language;
  * unknown messages are shown verbatim.
  */
+import type { Translate } from '../../lib/i18n';
 const PATTERNS: { re: RegExp; key: string; vars?: string[] }[] = [
   { re: /^Мало масштабов/, key: 'research.warn.fewScales' },
   { re: /^R² = ([\d.]+) < 0\.99/, key: 'research.warn.lowR2', vars: ['r2'] },
@@ -30,7 +31,7 @@ export function warningKey(msg: string): { key: string; vars: Record<string, str
   return null;
 }
 
-export function translateWarning(msg: string, t: (key: string, vars?: Record<string, string | number>) => string): string {
+export function translateWarning(msg: string, t: Translate): string {
   const k = warningKey(msg);
   return k ? t(k.key, k.vars) : msg;
 }

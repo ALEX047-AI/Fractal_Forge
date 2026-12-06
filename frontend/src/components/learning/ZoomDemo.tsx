@@ -3,23 +3,34 @@ import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FractalParams } from '../../api/types';
 import FractalCanvas from '../FractalCanvas';
 import Thumb from '../Thumb';
-import { Button, Chip, cn } from '../ui';
+import { Button, Chip } from '../ui';
+import { cn } from '../../lib/cn';
 import { sanitizeColor } from '../../lib/defaults';
 import { useFF } from '../../lib/store';
 import { formatComplex, formatZoom, planeToScreen } from '../../lib/view';
 import { demoParams, zoomToward } from './math';
-import { DemoPanel, Segmented, useElementSize, useOpenInStudio } from './shared';
+import { DemoPanel, Segmented } from './shared';
+import { useElementSize, useOpenInStudio } from './hooks';
 
 type Target = 'sierpinski' | 'mandelbrot';
 const SQ3 = Math.sqrt(3);
-const SETUP: Record<Target, { base: FractalParams; anchor: [number, number]; factor: number; palette: string; maxSteps: number }> = {
+const SETUP: Record<
+  Target,
+  { base: FractalParams; anchor: [number, number]; factor: number; palette: string; maxSteps: number }
+> = {
   sierpinski: {
     base: demoParams({ fractal: 'sierpinski', center_x: 0, center_y: 0.2, span: 2.4, depth: 24 }),
-    anchor: [-1, -SQ3 / 3], factor: 2, palette: 'aurora', maxSteps: 14
+    anchor: [-1, -SQ3 / 3],
+    factor: 2,
+    palette: 'aurora',
+    maxSteps: 14
   },
   mandelbrot: {
     base: demoParams({ fractal: 'mandelbrot', center_x: -0.6, center_y: 0, span: 3.4, max_iter: 300 }),
-    anchor: [-1.7548776662, 0], factor: 4, palette: 'deepspace', maxSteps: 12
+    anchor: [-1.7548776662, 0],
+    factor: 4,
+    palette: 'deepspace',
+    maxSteps: 12
   }
 };
 const STRIP = 6;
@@ -48,17 +59,36 @@ export default function ZoomDemo() {
         <Segmented<Target>
           ariaLabel={t('learn.zoom.target')}
           value={target}
-          onChange={(v) => { setTarget(v); setStep(0); }}
+          onChange={(v) => {
+            setTarget(v);
+            setStep(0);
+          }}
           options={[
             { value: 'sierpinski', label: t('learn.zoom.exact') },
             { value: 'mandelbrot', label: t('learn.zoom.quasi') }
           ]}
         />
-        <Button size="xs" variant="primary" icon={ZoomIn} disabled={step >= s.maxSteps} onClick={() => setStep(step + 1)}>×{s.factor}</Button>
-        <Button size="xs" icon={ZoomOut} disabled={step <= 0} onClick={() => setStep(step - 1)}>÷{s.factor}</Button>
-        <Button size="xs" variant="ghost" icon={RotateCcw} disabled={step === 0} onClick={() => setStep(0)}>{t('common.reset')}</Button>
-        <Chip tone="cyan">{t('learn.zoom.level')}: {formatZoom(params.span, s.base.span)}</Chip>
-        <Chip>{s.factor}^{step}</Chip>
+        <Button
+          size="xs"
+          variant="primary"
+          icon={ZoomIn}
+          disabled={step >= s.maxSteps}
+          onClick={() => setStep(step + 1)}
+        >
+          ×{s.factor}
+        </Button>
+        <Button size="xs" icon={ZoomOut} disabled={step <= 0} onClick={() => setStep(step - 1)}>
+          ÷{s.factor}
+        </Button>
+        <Button size="xs" variant="ghost" icon={RotateCcw} disabled={step === 0} onClick={() => setStep(0)}>
+          {t('common.reset')}
+        </Button>
+        <Chip tone="cyan">
+          {t('learn.zoom.level')}: {formatZoom(params.span, s.base.span)}
+        </Chip>
+        <Chip>
+          {s.factor}^{step}
+        </Chip>
       </div>
       <div className="relative aspect-[16/9] w-full overflow-hidden border border-ff-line">
         <FractalCanvas params={params} color={color} interactive={false} maxPixels={900_000}>
@@ -80,7 +110,10 @@ export default function ZoomDemo() {
             key={`${target}-${i}`}
             type="button"
             onClick={() => setStep(i)}
-            className={cn('border text-left', i === step ? 'border-ff-accent' : 'border-ff-line hover:border-ff-accent/50')}
+            className={cn(
+              'border text-left',
+              i === step ? 'border-ff-accent' : 'border-ff-line hover:border-ff-accent/50'
+            )}
             title={`${s.factor}^${i}`}
           >
             <Thumb params={stepParams(target, i)} color={color} width={160} height={90} />
@@ -88,7 +121,9 @@ export default function ZoomDemo() {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[10.5px] leading-relaxed text-ff-mute">{t(target === 'sierpinski' ? 'learn.zoom.exactNote' : 'learn.zoom.quasiNote')}</p>
+      <p className="mt-2 text-[10.5px] leading-relaxed text-ff-mute">
+        {t(target === 'sierpinski' ? 'learn.zoom.exactNote' : 'learn.zoom.quasiNote')}
+      </p>
     </DemoPanel>
   );
 }

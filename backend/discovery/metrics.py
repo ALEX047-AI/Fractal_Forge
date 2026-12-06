@@ -1,8 +1,19 @@
 """Measurable image criteria used by Fractal Discovery.
 
-All metrics are normalised to [0, 1] and computed from the *field* (escape
-values / masks), not from colours, so they do not depend on the palette.
+All weighted metrics are normalised to [0, 1] and computed from the *field*
+(escape values / masks), not from colours, so they do not depend on the
+palette.  They describe information content and structure; none of them
+measures "beauty", and a high score only means "worth a closer look".
+
+Weighted criteria (enter ``score``): ``entropy``, ``edge_density``,
+``complexity``, ``diversity``, ``dimension``.
+
+Descriptive extras (reported, never weighted, so the score of a given
+configuration does not depend on them): ``dimension_raw`` with its fit
+quality (``dimension_r2``, ``dimension_ci95``, ``dimension_scales``),
+``boundary_fraction`` and ``inside_fraction``.
 """
+
 from __future__ import annotations
 
 import math
@@ -12,7 +23,10 @@ from typing import Any
 import numpy as np
 
 from ..core.field import NEWTON, Field
-from ..research.boxcount import box_count_dimension
+from ..research.boxcount import BoxCountResult, algorithm_info, box_count_dimension
+
+#: version of the metric definitions below (bump when a value for the same field can change)
+METRICS_VERSION = "1.1"
 
 
 def _normalised_value(f: Field) -> np.ndarray:
@@ -60,14 +74,32 @@ def block_diversity(t: np.ndarray, block: int = 8) -> float:
     return float((std > 0.03).mean())
 
 
-def boundary_dimension(f: Field) -> float | None:
+def boundary_fit(f: Field) -> BoxCountResult | None:
+    """Box-counting fit of the set boundary (pixels of the set touching the complement).
+
+    This is an *estimate* on a small raster: with the default scale range
+    2 … min(W, H)/8 px only a few scales enter the regression, so the value is
+    biased (usually low for thin boundaries) and its confidence interval is wide
+    (docs/SCIENTIFIC_VALIDATION_RESEARCH.md).  ``None`` when the boundary has
+    fewer than 64 pixels or the raster is smaller than 64 px.
+    """
     bnd = f.boundary()
     if bnd.sum() < 64 or min(bnd.shape) < 64:
         return None
     try:
-        return box_count_dimension(bnd).dimension
+        return box_count_dimension(bnd)
     except ValueError:
         return None
+
+
+def boundary_dimension(f: Field) -> float | None:
+    fit = boundary_fit(f)
+    return None if fit is None else fit.dimension
+
+
+def boundary_fraction(f: Field) -> float:
+    """Share of pixels on the set boundary: how much of the frame is "edge of the set"."""
+    return float(f.boundary().mean())
 
 
 METRIC_KEYS = ("entropy", "edge_density", "complexity", "diversity", "dimension")
@@ -82,8 +114,13 @@ def evaluate(f: Field, weights: dict[str, float] | None = None) -> dict[str, Any
         "complexity": compression_complexity(t),
         "diversity": block_diversity(t),
     }
-    d = boundary_dimension(f)
+    fit = boundary_fit(f)
+    d = None if fit is None else fit.dimension
     m["dimension_raw"] = d
+    m["dimension_r2"] = None if fit is None else float(fit.r_squared)
+    m["dimension_ci95"] = None if fit is None else [float(fit.ci95[0]), float(fit.ci95[1])]
+    m["dimension_scales"] = None if fit is None else len(fit.fit_sizes)
+    m["boundary_fraction"] = boundary_fraction(f)
     m["dimension"] = float(np.clip((d or 1.0) - 1.0, 0.0, 1.0))
     m["inside_fraction"] = float(f.inside.mean())
     w = {**DEFAULT_WEIGHTS, **(weights or {})}
@@ -94,3 +131,8 @@ def evaluate(f: Field, weights: dict[str, float] | None = None) -> dict[str, Any
         score *= 0.2
     m["score"] = float(score)
     return m
+
+
+def metrics_info() -> dict[str, object]:
+    """Versions of the metric definitions and of the box-counting estimator."""
+    return {"name": "discovery-metrics", "version": METRICS_VERSION, "boxcount": algorithm_info()}

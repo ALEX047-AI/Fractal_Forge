@@ -8,7 +8,7 @@
 import React, { useRef } from 'react';
 import type { Interpolation, Stop } from '../../api/types';
 import { useFF } from '../../lib/store';
-import { cn } from '../ui';
+import { cn } from '../../lib/cn';
 import { MAX_STOPS, addStop, gradientCss, moveStop, removeStop } from './gradient';
 
 interface Props {
@@ -30,8 +30,8 @@ export default function GradientEditor({ stops, interpolation, selected, onSelec
   latest.current = stops;
 
   const posOf = (clientX: number) => {
-    const r = barRef.current!.getBoundingClientRect();
-    return (clientX - r.left) / Math.max(1, r.width);
+    const r = barRef.current?.getBoundingClientRect();
+    return r ? (clientX - r.left) / Math.max(1, r.width) : 0;
   };
 
   const begin = (e: React.PointerEvent, index: number) => {
@@ -76,7 +76,10 @@ export default function GradientEditor({ stops, interpolation, selected, onSelec
     const step = e.shiftKey ? 0.1 : 0.01;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      onChange(moveStop(latest.current, index, latest.current[index].pos + (e.key === 'ArrowRight' ? step : -step)), index);
+      onChange(
+        moveStop(latest.current, index, latest.current[index].pos + (e.key === 'ArrowRight' ? step : -step)),
+        index
+      );
       onCommit?.();
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();

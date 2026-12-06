@@ -1,7 +1,7 @@
 """Batch image analysis, research store (save → reopen → recompute) and upload security."""
+
 import dataclasses
 import io
-import json
 import math
 import time
 
@@ -12,9 +12,23 @@ from PIL import Image
 from backend.config import LIMITS
 from backend.config import data_dir as get_data_dir
 from backend.research import store
-from backend.research.batch import (BatchParams, ImageRejected, aggregate, analyse_image, binarise, boundary_of,
-                                    decode_image, isolated_fraction, mask_sha256, pooled_curve, precheck_image,
-                                    run_batch, safe_label, to_gray, welch_p)
+from backend.research.batch import (
+    BatchParams,
+    ImageRejected,
+    aggregate,
+    analyse_image,
+    binarise,
+    boundary_of,
+    decode_image,
+    isolated_fraction,
+    mask_sha256,
+    pooled_curve,
+    precheck_image,
+    run_batch,
+    safe_label,
+    to_gray,
+    welch_p,
+)
 from backend.research.references import reference_mask
 
 MB = LIMITS.max_upload_bytes
@@ -30,9 +44,11 @@ def _img(mask: np.ndarray, fmt: str = "PNG", **kw) -> bytes:
 
 @pytest.fixture(scope="module")
 def images():
-    return {"sierpinski.png": _img(reference_mask("sierpinski", 512)),
-            "carpet.png": _img(reference_mask("carpet", 486)),
-            "koch.jpg": _img(reference_mask("koch", 512), "JPEG", quality=90)}
+    return {
+        "sierpinski.png": _img(reference_mask("sierpinski", 512)),
+        "carpet.png": _img(reference_mask("carpet", 486)),
+        "koch.jpg": _img(reference_mask("koch", 512), "JPEG", quality=90),
+    }
 
 
 def _wait(client, job_id, timeout=60):
@@ -47,11 +63,15 @@ def _wait(client, job_id, timeout=60):
 
 def _post_batch(client, files, **form):
     data = {"threshold_mode": "otsu", "target": "set", **{k: str(v) for k, v in form.items()}}
-    return client.post("/api/research/batch", data=data,
-                       files=[("files", (name, raw, "application/octet-stream")) for name, raw in files])
+    return client.post(
+        "/api/research/batch",
+        data=data,
+        files=[("files", (name, raw, "application/octet-stream")) for name, raw in files],
+    )
 
 
 # ------------------------------------------------------------------ pure functions
+
 
 def test_safe_label_strips_paths_and_control_chars():
     assert safe_label("../../etc/passwd.png", 0) == "passwd.png"
@@ -66,8 +86,14 @@ def test_safe_label_strips_paths_and_control_chars():
 
 def test_batch_params_validation():
     assert BatchParams().validate().threshold_mode == "otsu"
-    for bad in (dict(threshold_mode="magic"), dict(threshold_mode="fixed"), dict(threshold_mode="fixed", threshold=1.5),
-                dict(target="exterior"), dict(fit_min=64, fit_max=8), dict(offsets=0)):
+    for bad in (
+        {"threshold_mode": "magic"},
+        {"threshold_mode": "fixed"},
+        {"threshold_mode": "fixed", "threshold": 1.5},
+        {"target": "exterior"},
+        {"fit_min": 64, "fit_max": 8},
+        {"offsets": 0},
+    ):
         with pytest.raises(ValueError):
             BatchParams(**bad).validate()
     p = BatchParams.from_dict({"threshold_mode": "fixed", "threshold": 0.4, "invert": True, "fit_min": 0})
@@ -83,8 +109,9 @@ def test_precheck_rejects_non_images_and_bombs():
         precheck_image(b"x" * 101, 100, PX)
     gif = io.BytesIO()
     Image.new("L", (64, 64)).save(gif, format="GIF")
-    with pytest.raises(ImageRejected, match="GIF"):
+    with pytest.raises(ImageRejected, match="GIF") as rej:
         precheck_image(gif.getvalue(), MB, PX)
+    assert rej.value.code == "res_image_unsupported" and rej.value.status == 415
     small = _img(np.eye(8, dtype=bool))
     with pytest.raises(ImageRejected):
         precheck_image(small, MB, PX)
@@ -174,6 +201,7 @@ def test_run_batch_reports_failures_per_image(images):
 
 # ------------------------------------------------------------------ store: save → reopen → recompute
 
+
 def test_store_save_reopen_recompute_identical(images, data_dir):
     params = BatchParams(target="set")
     staging = store.Staging()
@@ -183,13 +211,26 @@ def test_store_save_reopen_recompute_identical(images, data_dir):
     sid = study["id"]
     assert store.STUDY_ID_RE.match(sid)
     files = sorted(p.name for p in (data_dir / "research" / "studies" / sid).iterdir())
-    assert files == ["mask-000.png", "mask-001.png", "mask-002.png", "src-000.png", "src-001.png", "src-002.jpg",
-                     "study.json"]
+    assert files == [
+        "mask-000.png",
+        "mask-001.png",
+        "mask-002.png",
+        "src-000.png",
+        "src-001.png",
+        "src-002.jpg",
+        "study.json",
+    ]
     reopened = store.load_study(sid)
     assert [r["dimension"] for r in reopened["rows"]] == [r["dimension"] for r in res["rows"]]
     assert reopened["params"] == params.as_dict()
     check = store.recompute(sid, MB, PX)
     assert check["identical"] is True
+    # the estimator version is stored with the study, survives reopening and is checked on recompute
+    assert res["algorithm"]["name"] == "box-counting"
+    assert reopened["algorithm"] == res["algorithm"] == check["algorithm"]
+    assert check["same_algorithm"] is True
+    assert store.list_studies()[0]["algorithm"] == res["algorithm"]
+    assert "# algorithm:" in store.export_study_csv(sid)
     for row in check["rows"]:
         assert row["stored"] == row["from_source"] == row["from_mask"]
     # stored mask is bit-identical to a fresh binarisation of the stored source
@@ -225,6 +266,7 @@ def test_staging_cleanup(data_dir):
 
 
 # ------------------------------------------------------------------ HTTP API
+
 
 def test_api_batch_save_compare_export(client, images):
     r = _post_batch(client, list(images.items()))
@@ -277,6 +319,15 @@ def test_api_batch_save_compare_export(client, images):
 def test_api_batch_rejects_non_image(client, images):
     r = _post_batch(client, [("a.png", images["sierpinski.png"]), ("notes.png", b"hello, I am text")])
     assert r.status_code == 415 and "№2" in r.json()["detail"]
+    body = r.json()
+    assert body["code"] == "res_batch_file_rejected" and body["params"]["reason_code"] == "res_image_unreadable"
+    en = client.post(
+        "/api/research/batch",
+        data={"threshold_mode": "otsu", "target": "set"},
+        files=[("files", ("notes.png", b"hello", "application/octet-stream"))],
+        headers={"Accept-Language": "en"},
+    )
+    assert en.status_code == 415 and en.json()["detail"].startswith("File #1")
 
 
 def test_api_batch_rejects_oversized(client, images, monkeypatch):
@@ -311,8 +362,15 @@ def test_api_batch_path_like_filenames_are_not_paths(client, images):
     assert created and all(root in p.parents for p in created)
     assert not any("evil" in p.name or "passwd" in p.name for p in created)
     staged = sorted(p.name for p in (root / "research" / "staging" / res["batch_id"]).iterdir())
-    assert staged == ["batch.json", "mask-000.png", "mask-001.png", "mask-002.png", "src-000.png", "src-001.png",
-                      "src-002.png"]
+    assert staged == [
+        "batch.json",
+        "mask-000.png",
+        "mask-001.png",
+        "mask-002.png",
+        "src-000.png",
+        "src-001.png",
+        "src-002.png",
+    ]
     assert not (root.parent / "evil.png").exists()
 
 

@@ -3,13 +3,25 @@ import type { Stop } from '../api/types';
 
 export function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '');
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  const full =
+    h.length === 3
+      ? h
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : h;
   const n = parseInt(full, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 export function rgbToHex([r, g, b]: [number, number, number]): string {
-  return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
+  return `#${[r, g, b]
+    .map((v) =>
+      Math.max(0, Math.min(255, Math.round(v)))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`;
 }
 
 export const sortStops = (stops: Stop[]): Stop[] => [...stops].sort((a, b) => a.pos - b.pos);
@@ -32,7 +44,11 @@ export function samplePalette(stops: Stop[], t: number): [number, number, number
   return hexToRgb(s[s.length - 1].color);
 }
 
-export function paletteCss(stops: Stop[], angle = '90deg', interpolation: 'linear' | 'smooth' | 'step' = 'linear'): string {
+export function paletteCss(
+  stops: Stop[],
+  angle = '90deg',
+  interpolation: 'linear' | 'smooth' | 'step' = 'linear'
+): string {
   const s = sortStops(stops);
   if (interpolation === 'step') {
     const parts: string[] = [];
@@ -46,9 +62,7 @@ export function paletteCss(stops: Stop[], angle = '90deg', interpolation: 'linea
 }
 
 export function reverseStops(stops: Stop[]): Stop[] {
-  return sortStops(stops).map((s) => ({ ...s, pos: +(1 - s.pos).toFixed(4) })).sort((a, b) => a.pos - b.pos);
-}
-
-export function isValidHex(c: string): boolean {
-  return /^#[0-9a-fA-F]{6}$/.test(c);
+  return sortStops(stops)
+    .map((s) => ({ ...s, pos: +(1 - s.pos).toFixed(4) }))
+    .sort((a, b) => a.pos - b.pos);
 }

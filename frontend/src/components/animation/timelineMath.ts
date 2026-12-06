@@ -61,7 +61,9 @@ export function duplicateTimes(kfs: Keyframe[]): number[] {
   return [...dup];
 }
 
-export type InsertResult = { ok: true; keyframes: Keyframe[]; index: number } | { ok: false; reason: 'conflict' | 'limit' | 'range'; index: number };
+export type InsertResult =
+  | { ok: true; keyframes: Keyframe[]; index: number }
+  | { ok: false; reason: 'conflict' | 'limit' | 'range'; index: number };
 
 /** Insert a keyframe (time snapped to the frame grid); refuses a second keyframe on the same frame. */
 export function insertKeyframe(kfs: Keyframe[], kf: Keyframe, fps: number): InsertResult {
@@ -75,7 +77,11 @@ export function insertKeyframe(kfs: Keyframe[], kf: Keyframe, fps: number): Inse
 }
 
 /** Replace the keyframe that sits on the same frame as `kf`. */
-export function replaceKeyframeAt(kfs: Keyframe[], kf: Keyframe, fps: number): { keyframes: Keyframe[]; index: number } {
+export function replaceKeyframeAt(
+  kfs: Keyframe[],
+  kf: Keyframe,
+  fps: number
+): { keyframes: Keyframe[]; index: number } {
   const time = quantize(kf.time, fps);
   const rest = kfs.filter((k) => !sameFrame(k.time, time, fps));
   const next = sortKeyframes([...rest, { ...kf, time }]);
@@ -87,7 +93,13 @@ export function replaceKeyframeAt(kfs: Keyframe[], kf: Keyframe, fps: number): {
  * target frame is taken the keyframe stays where it is. Returns the new index
  * of the moved keyframe in the re-sorted list.
  */
-export function moveKeyframe(kfs: Keyframe[], index: number, time: number, fps: number, maxTime = MAX_TIME): { keyframes: Keyframe[]; index: number; moved: boolean } {
+export function moveKeyframe(
+  kfs: Keyframe[],
+  index: number,
+  time: number,
+  fps: number,
+  maxTime = MAX_TIME
+): { keyframes: Keyframe[]; index: number; moved: boolean } {
   if (index < 0 || index >= kfs.length) return { keyframes: kfs, index, moved: false };
   const target = Math.min(quantize(Math.max(0, Math.min(maxTime, time)), fps), cleanTime(maxTime));
   if (target === kfs[index].time) return { keyframes: kfs, index, moved: false };
@@ -105,7 +117,12 @@ export function removeKeyframe(kfs: Keyframe[], index: number): Keyframe[] {
 export function zoomDive(params: FractalParams, color: ColorParams, end: number, factor = 1000): Keyframe[] {
   return [
     { time: 0, params: { ...params }, color: { ...color }, easing: 'linear' },
-    { time: cleanTime(end), params: { ...params, span: params.span / factor }, color: { ...color }, easing: 'ease-in-out' }
+    {
+      time: cleanTime(end),
+      params: { ...params, span: params.span / factor },
+      color: { ...color },
+      easing: 'ease-in-out'
+    }
   ];
 }
 
@@ -148,7 +165,11 @@ export function rulerLabel(t: number): string {
 const NICE = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
 
 /** Major/minor tick spacing so that major labels are at least `minPx` apart. */
-export function rulerTicks(range: number, widthPx: number, minPx = 64): { major: number; minor: number; ticks: { t: number; major: boolean }[] } {
+export function rulerTicks(
+  range: number,
+  widthPx: number,
+  minPx = 64
+): { major: number; minor: number; ticks: { t: number; major: boolean }[] } {
   const pxPerSec = widthPx / Math.max(range, 1e-6);
   const major = NICE.find((s) => s * pxPerSec >= minPx) ?? NICE[NICE.length - 1];
   const minor = major / (major === 2 || major === 0.2 ? 4 : 5);
@@ -165,7 +186,7 @@ export function rulerTicks(range: number, widthPx: number, minPx = 64): { major:
 
 /** span at time t using the backend's rules (geometric interpolation, destination easing). */
 export function spanAt(kfs: Keyframe[], time: number): number | null {
-  const s = sortKeyframes(kfs).filter((k) => typeof k.params.span === 'number' && (k.params.span as number) > 0);
+  const s = sortKeyframes(kfs).filter((k) => typeof k.params.span === 'number' && k.params.span > 0);
   if (!s.length) return null;
   if (time <= s[0].time) return s[0].params.span as number;
   const last = s[s.length - 1];
@@ -175,7 +196,7 @@ export function spanAt(kfs: Keyframe[], time: number): number | null {
     const b = s[i + 1];
     if (time >= a.time && time <= b.time) {
       const u = (time - a.time) / (b.time - a.time);
-      const e = EASING_FN[b.easing || 'ease-in-out'](u);
+      const e = EASING_FN[b.easing](u);
       const la = Math.log(a.params.span as number);
       const lb = Math.log(b.params.span as number);
       return Math.exp(la + (lb - la) * e);

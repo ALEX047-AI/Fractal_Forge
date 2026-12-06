@@ -1,6 +1,6 @@
 """Compilation of *validated* formula syntax trees into Numba kernels.
 
-The NumPy interpreter in :mod:`backend.formula.evaluator` is the reference.  This
+The NumPy interpreter in :mod:`backend.formula.interpreter` is the reference.  This
 module produces a parallel Numba kernel computing the same iteration with the
 same floating-point operations, ~an order of magnitude faster.
 
@@ -43,12 +43,13 @@ Bit-compatibility with the interpreter
   multiply-add, the kernel uses ``llvm.fma`` in the same arrangement (detected
   once by :func:`_probe_numpy_cmul`).
 * Complex ``/`` copies NumPy's Smith-style ``CDOUBLE_divide`` loop.
-* ``^`` with a pixel-independent exponent copies ``evaluator._power`` (binary
+* ``^`` with a pixel-independent exponent copies ``interpreter.power`` (binary
   exponentiation for integer exponents up to 64), otherwise NumPy's ``nc_pow``.
 * ``sin``, ``exp``, ``log`` … use Numba's ``cmath`` implementations; they may
   differ from NumPy's by a few ulp, so for such formulas results agree to
   rounding but chaotic orbits can occasionally escape one iteration apart.
 """
+
 from __future__ import annotations
 
 import ast as _pyast
@@ -59,12 +60,14 @@ import re
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping
+from fractions import Fraction
 
 import numpy as np
 
 from ..core import jit as _core_jit
+from .interpreter import MAX_INT_POWER, compile_node
 from .parser import Binary, Call, Node, Num, Unary, Var
 
 log = logging.getLogger("fractalforge.formula.jit")
@@ -82,9 +85,21 @@ class CompileError(Exception):
 
 #: user function name -> helper identifier in the kernel namespace (1-argument functions)
 _CALLS: dict[str, str] = {
-    "sin": "h_sin", "cos": "h_cos", "tan": "h_tan", "sinh": "h_sinh", "cosh": "h_cosh", "tanh": "h_tanh",
-    "exp": "h_exp", "log": "h_log", "sqrt": "h_sqrt", "abs": "h_abs", "conj": "h_conj", "re": "h_re",
-    "im": "h_im", "arg": "h_arg", "recip": "h_recip",
+    "sin": "h_sin",
+    "cos": "h_cos",
+    "tan": "h_tan",
+    "sinh": "h_sinh",
+    "cosh": "h_cosh",
+    "tanh": "h_tanh",
+    "exp": "h_exp",
+    "log": "h_log",
+    "sqrt": "h_sqrt",
+    "abs": "h_abs",
+    "conj": "h_conj",
+    "re": "h_re",
+    "im": "h_im",
+    "arg": "h_arg",
+    "recip": "h_recip",
 }
 #: binary operators that are emitted inline (exact in IEEE arithmetic)
 _INLINE: dict[str, str] = {"+": "+", "-": "-"}
@@ -99,7 +114,6 @@ _INIT: dict[str, tuple[str, ...]] = {
     "mandelbrot": ("zr = 0.0", "zi = 0.0", "cr = px", "ci = py"),
     "julia": ("zr = px", "zi = py"),
 }
-_MAX_INT_POWER = 64  # same bound as evaluator._power
 
 _TEMPLATE = """\
 def ff_kernel(gr, gi, kr, ki, max_iter, r2, log_r, log_d, smooth_on):
@@ -131,6 +145,7 @@ _IDENT = re.compile(r"^(?:[tu]\d{1,4}[ri]|zr|zi|cr|ci|px|py)$")
 
 # ------------------------------------------------------------------ code generator
 
+
 def _varying(node: Node, mode: str) -> bool:
     if isinstance(node, Num):
         return False
@@ -160,26 +175,26 @@ class _Gen:
     def _temp(self) -> tuple[str, str]:
         n = int(self.ntemp)
         self.ntemp += 1
-        return "t%dr" % n, "t%di" % n
+        return f"t{n}r", f"t{n}i"
 
     def _emit(self, line: str) -> None:
         self.lines.append(line)
 
     def _call2(self, helper: str, a: tuple[str, str], b: tuple[str, str]) -> tuple[str, str]:
         d = self._temp()
-        self._emit("%s, %s = %s(%s, %s, %s, %s)" % (d[0], d[1], helper, a[0], a[1], b[0], b[1]))
+        self._emit(f"{d[0]}, {d[1]} = {helper}({a[0]}, {a[1]}, {b[0]}, {b[1]})")
         return d
 
     def _call1(self, helper: str, a: tuple[str, str]) -> tuple[str, str]:
         d = self._temp()
-        self._emit("%s, %s = %s(%s, %s)" % (d[0], d[1], helper, a[0], a[1]))
+        self._emit(f"{d[0]}, {d[1]} = {helper}({a[0]}, {a[1]})")
         return d
 
     def operand(self, node: Node) -> tuple[str, str]:
         if not _varying(node, self.mode):
             j = len(self.hoisted)
             self.hoisted.append(node)
-            return "u%dr" % j, "u%di" % j
+            return f"u{j}r", f"u{j}i"
         if isinstance(node, Var):
             return _VARYING[self.mode][node.name]
         if isinstance(node, Unary):
@@ -187,8 +202,8 @@ class _Gen:
                 raise CompileError("unknown unary operator")
             a = self.operand(node.arg)
             d = self._temp()
-            self._emit("%s = -%s" % (d[0], a[0]))
-            self._emit("%s = -%s" % (d[1], a[1]))
+            self._emit(f"{d[0]} = -{a[0]}")
+            self._emit(f"{d[1]} = -{a[1]}")
             return d
         if isinstance(node, Binary):
             if node.op == "^":
@@ -197,8 +212,8 @@ class _Gen:
                 sym = _INLINE[node.op]
                 a, b = self.operand(node.a), self.operand(node.b)
                 d = self._temp()
-                self._emit("%s = %s %s %s" % (d[0], a[0], sym, b[0]))
-                self._emit("%s = %s %s %s" % (d[1], a[1], sym, b[1]))
+                self._emit(f"{d[0]} = {a[0]} {sym} {b[0]}")
+                self._emit(f"{d[1]} = {a[1]} {sym} {b[1]}")
                 return d
             if node.op in _HELPER_BIN:
                 a, b = self.operand(node.a), self.operand(node.b)
@@ -213,11 +228,11 @@ class _Gen:
         raise CompileError("unknown node type")
 
     def power(self, base: Node, exponent: Node) -> tuple[str, str]:
-        """Same decisions as ``evaluator._power`` (the caller's ``base`` is pixel-dependent
+        """Same decisions as ``interpreter.power`` (the caller's ``base`` is pixel-dependent
         whenever this is reached, because fully uniform trees are hoisted)."""
         if isinstance(exponent, Num):
             v = complex(exponent.value)
-            if v.imag == 0 and float(v.real).is_integer() and abs(v.real) <= _MAX_INT_POWER:
+            if v.imag == 0 and float(v.real).is_integer() and abs(v.real) <= MAX_INT_POWER:
                 return self._unrolled_power(self.operand(base), int(v.real))
         b = self.operand(base)
         e = self.operand(exponent)
@@ -225,11 +240,11 @@ class _Gen:
         return self._call2(helper, b, e)
 
     def _unrolled_power(self, b: tuple[str, str], k: int) -> tuple[str, str]:
-        """Mirror of ``evaluator._int_power``: identical multiplication order."""
+        """Mirror of ``interpreter._int_power``: identical multiplication order."""
         if k == 0:
             d = self._temp()
-            self._emit("%s = 1.0" % d[0])
-            self._emit("%s = 0.0" % d[1])
+            self._emit(f"{d[0]} = 1.0")
+            self._emit(f"{d[1]} = 0.0")
             return d
         neg = k < 0
         k = abs(k)
@@ -243,17 +258,20 @@ class _Gen:
         assert result is not None
         if neg:
             d = self._temp()
-            self._emit("%s, %s = h_div(1.0, 0.0, %s, %s)" % (d[0], d[1], result[0], result[1]))
+            self._emit(f"{d[0]}, {d[1]} = h_div(1.0, 0.0, {result[0]}, {result[1]})")
             return d
         return result
 
     def source(self, root: Node) -> str:
         out = self.operand(root)
-        self._emit("zr = %s" % out[0])
-        self._emit("zi = %s" % out[1])
-        hoist = ["u%dr = kr[%d]" % (j, j) for j in range(len(self.hoisted))]
-        hoist += ["u%di = ki[%d]" % (j, j) for j in range(len(self.hoisted))]
-        ind = lambda lines, n: "\n".join(" " * n + s for s in lines) if lines else " " * n + "pass"  # noqa: E731
+        self._emit(f"zr = {out[0]}")
+        self._emit(f"zi = {out[1]}")
+        hoist = [f"u{j}r = kr[{j}]" for j in range(len(self.hoisted))]
+        hoist += [f"u{j}i = ki[{j}]" for j in range(len(self.hoisted))]
+
+        def ind(lines: list[str] | tuple[str, ...], n: int) -> str:
+            return "\n".join(" " * n + s for s in lines) if lines else " " * n + "pass"
+
         return _TEMPLATE.format(hoist=ind(hoist, 4), init=ind(_INIT[self.mode], 8), body=ind(self.lines, 12))
 
 
@@ -268,17 +286,80 @@ def generate(node: Node, mode: str) -> tuple[str, list[Node]]:
 # ------------------------------------------------------------------ audit of generated text
 
 _ALLOWED_NODES = (
-    _pyast.Module, _pyast.FunctionDef, _pyast.arguments, _pyast.arg, _pyast.Assign, _pyast.Tuple, _pyast.Name,
-    _pyast.Load, _pyast.Store, _pyast.Call, _pyast.Attribute, _pyast.Constant, _pyast.BinOp, _pyast.UnaryOp,
-    _pyast.Compare, _pyast.If, _pyast.For, _pyast.Break, _pyast.Return, _pyast.BoolOp, _pyast.And, _pyast.Not,
-    _pyast.USub, _pyast.Add, _pyast.Sub, _pyast.Mult, _pyast.Div, _pyast.Gt, _pyast.LtE, _pyast.IfExp,
-    _pyast.keyword, _pyast.Subscript, _pyast.Expr, _pyast.Pass,
+    _pyast.Module,
+    _pyast.FunctionDef,
+    _pyast.arguments,
+    _pyast.arg,
+    _pyast.Assign,
+    _pyast.Tuple,
+    _pyast.Name,
+    _pyast.Load,
+    _pyast.Store,
+    _pyast.Call,
+    _pyast.Attribute,
+    _pyast.Constant,
+    _pyast.BinOp,
+    _pyast.UnaryOp,
+    _pyast.Compare,
+    _pyast.If,
+    _pyast.For,
+    _pyast.Break,
+    _pyast.Return,
+    _pyast.BoolOp,
+    _pyast.And,
+    _pyast.Not,
+    _pyast.USub,
+    _pyast.Add,
+    _pyast.Sub,
+    _pyast.Mult,
+    _pyast.Div,
+    _pyast.Gt,
+    _pyast.LtE,
+    _pyast.IfExp,
+    _pyast.keyword,
+    _pyast.Subscript,
+    _pyast.Expr,
+    _pyast.Pass,
 )
-_ALLOWED_ATTRS = {("np", "empty"), ("np", "float64"), ("np", "nan"), ("math", "isfinite"), ("math", "log"),
-                  ("gr", "size")}
-_FIXED_NAMES = {"ff_kernel", "gr", "gi", "kr", "ki", "max_iter", "r2", "log_r", "log_d", "smooth_on", "n", "mu",
-                "k", "res", "it", "m2", "nu", "v", "np", "math", "prange", "range", "float", "max",
-                "h_mul", "h_div", "h_ipow", "h_npow", *(_CALLS.values())}
+_ALLOWED_ATTRS = {
+    ("np", "empty"),
+    ("np", "float64"),
+    ("np", "nan"),
+    ("math", "isfinite"),
+    ("math", "log"),
+    ("gr", "size"),
+}
+_FIXED_NAMES = {
+    "ff_kernel",
+    "gr",
+    "gi",
+    "kr",
+    "ki",
+    "max_iter",
+    "r2",
+    "log_r",
+    "log_d",
+    "smooth_on",
+    "n",
+    "mu",
+    "k",
+    "res",
+    "it",
+    "m2",
+    "nu",
+    "v",
+    "np",
+    "math",
+    "prange",
+    "range",
+    "float",
+    "max",
+    "h_mul",
+    "h_div",
+    "h_ipow",
+    "h_npow",
+    *(_CALLS.values()),
+}
 
 
 def audit(src: str) -> None:
@@ -294,9 +375,10 @@ def audit(src: str) -> None:
             raise CompileError("generated code contains an unexpected name")
         if isinstance(n, _pyast.arg) and n.arg not in _FIXED_NAMES:
             raise CompileError("generated code contains an unexpected argument")
-        if isinstance(n, _pyast.Attribute):
-            if not (isinstance(n.value, _pyast.Name) and (n.value.id, n.attr) in _ALLOWED_ATTRS):
-                raise CompileError("generated code contains an unexpected attribute")
+        if isinstance(n, _pyast.Attribute) and not (
+            isinstance(n.value, _pyast.Name) and (n.value.id, n.attr) in _ALLOWED_ATTRS
+        ):
+            raise CompileError("generated code contains an unexpected attribute")
         if isinstance(n, _pyast.Constant) and (isinstance(n.value, bool) or not isinstance(n.value, (int, float))):
             raise CompileError("generated code contains a non-numeric constant")
         if isinstance(n, _pyast.keyword) and n.arg != "dtype":
@@ -305,13 +387,13 @@ def audit(src: str) -> None:
 
 # ------------------------------------------------------------------ NumPy multiply probe
 
+
 def _probe_numpy_cmul() -> str:
     """Return "fma" if NumPy's complex array multiply uses fused multiply-add on this
     CPU, "plain" if it uses separately rounded products (exact check via fractions)."""
-    from fractions import Fraction as F
 
     def fma(a: float, b: float, c: float) -> float:
-        return float(F(a) * F(b) + F(c))
+        return float(Fraction(a) * Fraction(b) + Fraction(c))
 
     rng = np.random.default_rng(12345)
     n = 64
@@ -348,7 +430,7 @@ if AVAILABLE:
         from numba.core import types as _nbt
         from numba.extending import intrinsic
 
-        _J = dict(cache=False, fastmath=False, error_model="numpy")
+        _J = {"cache": False, "fastmath": False, "error_model": "numpy"}
 
         @intrinsic
         def _fma(typingctx, a, b, c):  # pragma: no cover - compiled code
@@ -426,8 +508,8 @@ if AVAILABLE:
         def _make_ipow(mul):
             @njit(**_J)
             def h_ipow(ar, ai, er, ei):
-                """``evaluator._power`` with a pixel-independent exponent."""
-                if ei == 0.0 and math.floor(er) == er and abs(er) <= 64.0:
+                """``interpreter.power`` with a pixel-independent exponent."""
+                if ei == 0.0 and math.floor(er) == er and abs(er) <= MAX_INT_POWER:
                     k = int(er)
                     if k == 0:
                         return 1.0, 0.0
@@ -451,6 +533,7 @@ if AVAILABLE:
                         return h_div(1.0, 0.0, rr, ri)
                     return rr, ri
                 return h_npow(ar, ai, er, ei)
+
             return h_ipow
 
         def _cm(fn):
@@ -458,6 +541,7 @@ if AVAILABLE:
             def h(x, y):
                 w = fn(complex(x, y))
                 return w.real, w.imag
+
             return h
 
         def _make_abs(use_fma):
@@ -472,15 +556,16 @@ if AVAILABLE:
                     im = np.inf
                 if iinf:
                     re = np.inf
-                if re != re:
+                if math.isnan(re):
                     im = np.nan
-                if im != im:
+                if math.isnan(im):
                     re = np.nan
                 larger = max(re, im)
                 smaller = min(im, re)
                 ratio = 0.0 if (larger == 0.0 or smaller == np.inf) else smaller / larger
                 q = _fma(ratio, ratio, 1.0) if use_fma else ratio * ratio + 1.0
                 return math.sqrt(q) * larger + 0.0, 0.0
+
             return h_abs
 
         @njit(**_J)
@@ -506,12 +591,32 @@ if AVAILABLE:
         CMUL = _probe_numpy_cmul()
         _mul = h_mul_fma if CMUL == "fma" else h_mul_plain
         _NS = {
-            "__builtins__": {}, "np": np, "math": math, "prange": prange, "range": range, "float": float,
-            "max": max, "h_mul": _mul, "h_div": h_div, "h_npow": h_npow, "h_ipow": _make_ipow(_mul),
-            "h_sin": _cm(cmath.sin), "h_cos": _cm(cmath.cos), "h_tan": _cm(cmath.tan),
-            "h_sinh": _cm(cmath.sinh), "h_cosh": _cm(cmath.cosh), "h_tanh": _cm(cmath.tanh),
-            "h_exp": _cm(cmath.exp), "h_log": _cm(cmath.log), "h_sqrt": _cm(cmath.sqrt),
-            "h_abs": _make_abs(CMUL == "fma"), "h_conj": h_conj, "h_re": h_re, "h_im": h_im, "h_arg": h_arg, "h_recip": h_recip,
+            "__builtins__": {},
+            "np": np,
+            "math": math,
+            "prange": prange,
+            "range": range,
+            "float": float,
+            "max": max,
+            "h_mul": _mul,
+            "h_div": h_div,
+            "h_npow": h_npow,
+            "h_ipow": _make_ipow(_mul),
+            "h_sin": _cm(cmath.sin),
+            "h_cos": _cm(cmath.cos),
+            "h_tan": _cm(cmath.tan),
+            "h_sinh": _cm(cmath.sinh),
+            "h_cosh": _cm(cmath.cosh),
+            "h_tanh": _cm(cmath.tanh),
+            "h_exp": _cm(cmath.exp),
+            "h_log": _cm(cmath.log),
+            "h_sqrt": _cm(cmath.sqrt),
+            "h_abs": _make_abs(CMUL == "fma"),
+            "h_conj": h_conj,
+            "h_re": h_re,
+            "h_im": h_im,
+            "h_arg": h_arg,
+            "h_recip": h_recip,
         }
         _NJIT = njit
     except Exception as exc:  # pragma: no cover - depends on the numba/llvmlite build
@@ -522,6 +627,7 @@ if AVAILABLE:
 
 # ------------------------------------------------------------------ cache + entry point
 
+
 @dataclass
 class _Entry:
     kernel: object | None
@@ -529,7 +635,7 @@ class _Entry:
     error: str | None = None
 
 
-_CACHE: "OrderedDict[str, _Entry]" = OrderedDict()
+_CACHE: OrderedDict[str, _Entry] = OrderedDict()
 _LOCK = threading.RLock()
 STATS = {"hits": 0, "misses": 0, "failures": 0}
 
@@ -541,13 +647,14 @@ def cache_key(src: str, mode: str) -> str:
 
 
 def clear_cache() -> None:
+    """Drop all compiled kernels (tests and benchmarks)."""
     with _LOCK:
         _CACHE.clear()
 
 
 def _compile(src: str) -> object:
     ns = dict(_NS)  # fresh copy: the generated function can only see these names
-    exec(compile(src, "<fractalforge-formula-kernel>", "exec"), ns)  # noqa: S102 - audited generated code only
+    exec(compile(src, "<fractalforge-formula-kernel>", "exec"), ns)
     return _NJIT(_SIG, parallel=True, fastmath=False, cache=False, error_model="numpy")(ns["ff_kernel"])
 
 
@@ -588,11 +695,18 @@ def _trim() -> None:
         _CACHE.popitem(last=False)
 
 
-def evaluate(node: Node, grid: np.ndarray, mode: str, max_iter: int, escape_radius: float, c_param: complex,
-             params: Mapping[str, complex], smooth_degree: float | None) -> tuple[np.ndarray, np.ndarray, dict]:
+def evaluate(
+    node: Node,
+    grid: np.ndarray,
+    mode: str,
+    *,
+    max_iter: int,
+    escape_radius: float,
+    c_param: complex,
+    params: Mapping[str, complex],
+    smooth_degree: float | None,
+) -> tuple[np.ndarray, np.ndarray, dict]:
     """Iterate the compiled kernel over ``grid``. Same contract as ``formula_field``."""
-    from .evaluator import compile_node
-
     kernel, hoisted, info = get_kernel(node, mode)
     env: dict[str, complex] = {k: complex(v) for k, v in params.items()}
     if mode == "julia":
@@ -606,7 +720,16 @@ def evaluate(node: Node, grid: np.ndarray, mode: str, max_iter: int, escape_radi
     flat = grid.astype(np.complex128).ravel()
     smooth_on = smooth_degree is not None
     log_d = float(np.log(smooth_degree)) if smooth_on else 1.0
-    mu = kernel(np.ascontiguousarray(flat.real), np.ascontiguousarray(flat.imag), kr, ki, int(max_iter),
-                float(escape_radius) ** 2, float(np.log(escape_radius)), log_d, bool(smooth_on))
+    mu = kernel(
+        np.ascontiguousarray(flat.real),
+        np.ascontiguousarray(flat.imag),
+        kr,
+        ki,
+        int(max_iter),
+        float(escape_radius) ** 2,
+        float(np.log(escape_radius)),
+        log_d,
+        bool(smooth_on),
+    )
     mu = mu.reshape(grid.shape)
     return mu, np.isnan(mu), info

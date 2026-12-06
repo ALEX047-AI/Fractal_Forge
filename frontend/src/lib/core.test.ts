@@ -53,7 +53,11 @@ describe('defaults and sanitising', () => {
   });
   it('applies catalogue defaults for a family', () => {
     const spec = {
-      id: 'julia', kind: 'escape', name: ['Ж', 'J'], formula: '', smooth: true,
+      id: 'julia',
+      kind: 'escape',
+      name: ['Ж', 'J'],
+      formula: '',
+      smooth: true,
       view: { center_x: 0, center_y: 0, span: 3.2 },
       params: [{ key: 'c_re', label: ['a', 'a'], type: 'float', default: 0.1 }]
     } as never;
@@ -66,7 +70,9 @@ describe('defaults and sanitising', () => {
 
 describe('i18n', () => {
   it('every key has non-empty Russian and English text', () => {
-    const bad = Object.entries(DICT).filter(([, v]) => !Array.isArray(v) || v.length !== 2 || !v[0] || !v[1]);
+    const bad = Object.entries(DICT as Record<string, unknown>).filter(
+      ([, v]) => !Array.isArray(v) || v.length !== 2 || !v[0] || !v[1]
+    );
     expect(bad.map(([k]) => k)).toEqual([]);
   });
   it('translates with variables and falls back to the key', () => {
@@ -77,10 +83,18 @@ describe('i18n', () => {
 });
 
 describe('palettes (client previews)', () => {
-  const stops = [{ pos: 0, color: '#000000' }, { pos: 1, color: '#ffffff' }];
+  const stops = [
+    { pos: 0, color: '#000000' },
+    { pos: 1, color: '#ffffff' }
+  ];
   it('samples and reverses gradients', () => {
     expect(samplePalette(stops, 0.5).map(Math.round)).toEqual([128, 128, 128]);
-    expect(reverseStops([{ pos: 0.2, color: '#111111' }, { pos: 1, color: '#222222' }])[0]).toEqual({ pos: 0, color: '#222222' });
+    expect(
+      reverseStops([
+        { pos: 0.2, color: '#111111' },
+        { pos: 1, color: '#222222' }
+      ])[0]
+    ).toEqual({ pos: 0, color: '#222222' });
     expect(paletteCss(stops, '90deg', 'step')).toContain('linear-gradient');
   });
 });

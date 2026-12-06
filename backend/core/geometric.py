@@ -12,14 +12,23 @@
 
 All functions return a boolean mask (and, for IFS, a hit-count histogram).
 """
+
 from __future__ import annotations
 
 import math
 
 import numpy as np
+from PIL import Image, ImageDraw
 
+from ..errors import FFError
 from .cancel import NEVER, CancelToken
 from .viewport import Viewport
+
+#: smallest chaos-game size accepted (fewer points give a visibly noisy density)
+MIN_IFS_POINTS = 1000
+_IFS_CHECK_EVERY = 64
+#: base-3 digit extraction needs t < 1 (t = 1 would produce the digit 3)
+_BELOW_ONE = 1 - 1e-15
 
 SQ3 = math.sqrt(3.0)
 # Equilateral Sierpinski triangle with side 2 centred near the origin.
@@ -36,6 +45,11 @@ def _affine_uv(x: np.ndarray, y: np.ndarray, p0, p1, p2) -> tuple[np.ndarray, np
     return u, v
 
 
+def _check_depth(fractal: str, depth: int, lo: int, hi: int) -> None:
+    if not (lo <= depth <= hi):
+        raise FFError("depth_range", fractal=fractal, lo=lo, hi=hi)
+
+
 def effective_depth(depth: int, size: float, pixel: float, base: int) -> int:
     """Deepest recursion level whose cells are still at least one pixel wide.
 
@@ -43,18 +57,18 @@ def effective_depth(depth: int, size: float, pixel: float, base: int) -> int:
     raster would show a thinned (biased) set; the resolution-limited level is the
     best raster approximation of the limit set.
     """
-    limit = int(math.floor(math.log(max(size / pixel, 1.0), base)))
+    limit = math.floor(math.log(max(size / pixel, 1.0), base))
     return max(0, min(depth, limit))
 
 
 def sierpinski_mask(vp: Viewport, depth: int = 8) -> np.ndarray:
-    if not (0 <= depth <= 24):
-        raise ValueError("Глубина треугольника Серпинского: 0–24")
+    """Level-``depth`` Sierpinski triangle (vertices ``TRI``), limited to the pixel resolution."""
+    _check_depth("sierpinski", depth, 0, 24)
     depth = effective_depth(depth, 2.0, vp.pixel_size, 2)
     x, y = vp.grid()
     u, v = _affine_uv(x, y, TRI[0], TRI[1], TRI[2])
     inside = (u >= 0) & (v >= 0) & (u + v <= 1)
-    scale = float(2 ** depth)
+    scale = float(2**depth)
     su, sv = u * scale, v * scale
     i = np.floor(su).astype(np.int64)
     j = np.floor(sv).astype(np.int64)
@@ -76,37 +90,37 @@ def _base3_rule(t: np.ndarray, depth: int) -> list[np.ndarray]:
 
 def carpet_mask(vp: Viewport, depth: int = 5) -> np.ndarray:
     """Sierpinski carpet on [-1, 1]^2."""
-    if not (0 <= depth <= 12):
-        raise ValueError("Глубина ковра Серпинского: 0–12")
+    _check_depth("carpet", depth, 0, 12)
     depth = effective_depth(depth, 2.0, vp.pixel_size, 3)
     x, y = vp.grid()
     u, v = (x + 1) / 2, (y + 1) / 2
     inside = (u >= 0) & (u < 1) & (v >= 0) & (v < 1)
-    du, dv = _base3_rule(np.clip(u, 0, 1 - 1e-15), depth), _base3_rule(np.clip(v, 0, 1 - 1e-15), depth)
-    for a, b in zip(du, dv):
+    du, dv = _base3_rule(np.clip(u, 0, _BELOW_ONE), depth), _base3_rule(np.clip(v, 0, _BELOW_ONE), depth)
+    for a, b in zip(du, dv, strict=True):
         inside &= ~((a == 1) & (b == 1))
     return inside
 
 
 def cantor_dust_mask(vp: Viewport, depth: int = 5) -> np.ndarray:
     """Cartesian product of two middle-third Cantor sets on [-1, 1]^2."""
-    if not (0 <= depth <= 12):
-        raise ValueError("Глубина пыли Кантора: 0–12")
+    _check_depth("cantor", depth, 0, 12)
     depth = effective_depth(depth, 2.0, vp.pixel_size, 3)
     x, y = vp.grid()
     u, v = (x + 1) / 2, (y + 1) / 2
     inside = (u >= 0) & (u < 1) & (v >= 0) & (v < 1)
-    for a, b in zip(_base3_rule(np.clip(u, 0, 1 - 1e-15), depth), _base3_rule(np.clip(v, 0, 1 - 1e-15), depth)):
+    for a, b in zip(
+        _base3_rule(np.clip(u, 0, _BELOW_ONE), depth), _base3_rule(np.clip(v, 0, _BELOW_ONE), depth), strict=True
+    ):
         inside &= (a != 1) & (b != 1)
     return inside
 
 
 # ---------------------------------------------------------------- polylines
 
+
 def koch_points(depth: int) -> np.ndarray:
     """Closed Koch snowflake polyline (N+1, 2), outward bumps, circumradius 1."""
-    if not (0 <= depth <= 8):
-        raise ValueError("Глубина снежинки Коха: 0–8")
+    _check_depth("koch", depth, 0, 8)
     ang = np.pi / 2 + np.arange(3) * -2 * np.pi / 3  # clockwise
     pts = np.stack([np.cos(ang), np.sin(ang)], axis=1)
     pts = np.vstack([pts, pts[:1]])
@@ -124,9 +138,8 @@ def koch_points(depth: int) -> np.ndarray:
 
 def dragon_points(depth: int) -> np.ndarray:
     """Heighway dragon polyline with 2^depth segments from (0,0) to (1,0)."""
-    if not (1 <= depth <= 20):
-        raise ValueError("Глубина кривой дракона: 1–20")
-    n = 2 ** depth
+    _check_depth("dragon", depth, 1, 20)
+    n = 2**depth
     k = np.arange(1, n, dtype=np.int64)
     right = (((k & -k) << 1) & k) != 0
     turn = np.where(right, -1, 1)
@@ -162,10 +175,15 @@ def _clip_segments(a: np.ndarray, b: np.ndarray, lo: np.ndarray, hi: np.ndarray)
     return a2[ok], b2[ok]
 
 
-def rasterize_polyline(vp: Viewport, pts: np.ndarray, token: CancelToken = NEVER,
-                       max_samples: int = 40_000_000) -> np.ndarray:
-    """Mark every pixel crossed by the polyline (1-pixel wide curve)."""
-    px, py = _to_pixel_rot(vp, pts)
+def rasterize_polyline(
+    vp: Viewport, pts: np.ndarray, token: CancelToken = NEVER, max_samples: int = 40_000_000
+) -> np.ndarray:
+    """Mark every pixel crossed by the polyline (1-pixel wide curve).
+
+    Segments are clipped to the raster and sampled every half pixel, so no
+    crossed pixel is skipped; ``max_samples`` bounds the memory of that sampling.
+    """
+    px, py = vp.to_pixel(pts[:, 0], pts[:, 1])
     P = np.stack([np.asarray(px, dtype=np.float64), np.asarray(py, dtype=np.float64)], axis=1)
     a, b = P[:-1], P[1:]
     lo = np.array([-1.0, -1.0])
@@ -178,7 +196,7 @@ def rasterize_polyline(vp: Viewport, pts: np.ndarray, token: CancelToken = NEVER
     k = np.ceil(length * 2.0).astype(np.int64) + 1
     total = int(k.sum())
     if total > max_samples:
-        raise ValueError("Слишком много сегментов для растеризации — уменьшите глубину или разрешение")
+        raise FFError("rasterize_too_many_segments")
     token.check()
     seg = np.repeat(np.arange(len(a)), k)
     start = np.cumsum(k) - k
@@ -192,19 +210,12 @@ def rasterize_polyline(vp: Viewport, pts: np.ndarray, token: CancelToken = NEVER
     return mask
 
 
-def _to_pixel_rot(vp: Viewport, pts: np.ndarray):
-    u, v = pts[:, 0] - vp.center_x, pts[:, 1] - vp.center_y
-    a = -math.radians(vp.rotation)
-    u, v = u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
-    return u / vp.pixel_size + vp.width / 2, vp.height / 2 - v / vp.pixel_size
-
-
 def fill_polygon(vp: Viewport, pts: np.ndarray) -> np.ndarray:
-    from PIL import Image, ImageDraw
-
-    px, py = _to_pixel_rot(vp, pts)
+    """Pixels inside the closed polygon ``pts`` (plane coordinates), filled by PIL."""
+    px, py = vp.to_pixel(pts[:, 0], pts[:, 1])
+    # PIL works in int32 pixel coordinates; far-away vertices are clamped without changing the visible part
     lim = 8.0 * max(vp.width, vp.height)
-    coords = list(zip(np.clip(px, -lim, lim).tolist(), np.clip(py, -lim, lim).tolist()))
+    coords = list(zip(np.clip(px, -lim, lim).tolist(), np.clip(py, -lim, lim).tolist(), strict=True))
     img = Image.new("1", (vp.width, vp.height), 0)
     ImageDraw.Draw(img).polygon(coords, fill=1)
     return np.array(img, dtype=bool)
@@ -212,20 +223,35 @@ def fill_polygon(vp: Viewport, pts: np.ndarray) -> np.ndarray:
 
 # ---------------------------------------------------------------- IFS
 
-BARNSLEY = np.array([
-    # a, b, c, d, e, f, probability   (x' = a x + b y + e, y' = c x + d y + f)
-    [0.00, 0.00, 0.00, 0.16, 0.0, 0.00, 0.01],
-    [0.85, 0.04, -0.04, 0.85, 0.0, 1.60, 0.85],
-    [0.20, -0.26, 0.23, 0.22, 0.0, 1.60, 0.07],
-    [-0.15, 0.28, 0.26, 0.24, 0.0, 0.44, 0.07],
-])
+BARNSLEY = np.array(
+    [
+        # a, b, c, d, e, f, probability   (x' = a x + b y + e, y' = c x + d y + f)
+        [0.00, 0.00, 0.00, 0.16, 0.0, 0.00, 0.01],
+        [0.85, 0.04, -0.04, 0.85, 0.0, 1.60, 0.85],
+        [0.20, -0.26, 0.23, 0.22, 0.0, 1.60, 0.07],
+        [-0.15, 0.28, 0.26, 0.24, 0.0, 0.44, 0.07],
+    ]
+)
 
 
-def ifs_histogram(vp: Viewport, maps: np.ndarray = BARNSLEY, points: int = 1_000_000, seed: int = 1,
-                  chains: int = 4096, warmup: int = 24, token: CancelToken = NEVER) -> np.ndarray:
-    """Chaos game: returns hit counts per pixel (H, W) int64."""
-    if points < 1000:
-        raise ValueError("Число точек IFS должно быть не меньше 1000")
+def ifs_histogram(
+    vp: Viewport,
+    maps: np.ndarray = BARNSLEY,
+    *,
+    points: int = 1_000_000,
+    seed: int = 1,
+    chains: int = 4096,
+    warmup: int = 24,
+    token: CancelToken = NEVER,
+) -> np.ndarray:
+    """Chaos game: hit counts per pixel (H, W) int64.
+
+    ``chains`` independent orbits advance in lock-step (vectorised); the first
+    ``warmup`` steps of each are discarded so the orbits have reached the attractor.
+    The result depends only on ``seed`` (reproducible).
+    """
+    if points < MIN_IFS_POINTS:
+        raise FFError("ifs_points_min", min=MIN_IFS_POINTS)
     rng = np.random.default_rng(seed)
     probs = maps[:, 6] / maps[:, 6].sum()
     cum = np.cumsum(probs)
@@ -238,12 +264,12 @@ def ifs_histogram(vp: Viewport, maps: np.ndarray = BARNSLEY, points: int = 1_000
         k = np.searchsorted(cum, rng.random(chains), side="right").clip(0, len(maps) - 1)
         x, y = A[k] * x + B[k] * y + E[k], C[k] * x + D[k] * y + F[k]
         if s >= warmup:
-            px, py = _to_pixel_rot(vp, np.stack([x, y], axis=1))
+            px, py = vp.to_pixel(x, y)
             xi = np.floor(px).astype(np.int64)
             yi = np.floor(py).astype(np.int64)
             ok = (xi >= 0) & (xi < vp.width) & (yi >= 0) & (yi < vp.height)
             hist += np.bincount(yi[ok] * vp.width + xi[ok], minlength=hist.size)
-        if s % 64 == 0:
+        if s % _IFS_CHECK_EVERY == 0:
             token.check()
             token.progress(s / (warmup + steps))
     return hist.reshape(vp.height, vp.width)

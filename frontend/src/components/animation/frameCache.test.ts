@@ -11,7 +11,16 @@ function setup(concurrency = 2, maxEntries = 400) {
       signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
     });
   let changes = 0;
-  const cache = new FrameCache(fetcher, () => { changes += 1; }, maxEntries, concurrency, (b) => `blob:${(b as Blob).size}:${Math.random()}`, (u) => revoked.push(u));
+  const cache = new FrameCache(
+    fetcher,
+    () => {
+      changes += 1;
+    },
+    maxEntries,
+    concurrency,
+    (b) => `blob:${b.size}:${Math.random()}`,
+    (u) => revoked.push(u)
+  );
   const flush = () => new Promise((r) => setTimeout(r, 0));
   return { cache, calls, resolvers, revoked, flush, changes: () => changes };
 }
@@ -28,7 +37,7 @@ describe('FrameCache', () => {
     await flush();
   });
 
-  it('dedupes concurrent requests and limits concurrency', async () => {
+  it('dedupes concurrent requests and limits concurrency', () => {
     const { cache, calls } = setup(2);
     void cache.request(0).catch(() => undefined);
     void cache.request(0).catch(() => undefined);

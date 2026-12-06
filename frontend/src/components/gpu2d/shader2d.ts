@@ -47,8 +47,29 @@ void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
 `;
 
 export const UNIFORMS_2D = [
-  'uRes', 'uCenter', 'uPix', 'uRot', 'uSS', 'uFamily', 'uPower', 'uIPow', 'uC', 'uP', 'uMaxIter', 'uR2', 'uLogR',
-  'uLogP', 'uSmooth', 'uColorMode', 'uDensity', 'uOffset', 'uContrast', 'uInvert', 'uInterior', 'uLut', 'uLutSize',
+  'uRes',
+  'uCenter',
+  'uPix',
+  'uRot',
+  'uSS',
+  'uFamily',
+  'uPower',
+  'uIPow',
+  'uC',
+  'uP',
+  'uMaxIter',
+  'uR2',
+  'uLogR',
+  'uLogP',
+  'uSmooth',
+  'uColorMode',
+  'uDensity',
+  'uOffset',
+  'uContrast',
+  'uInvert',
+  'uInterior',
+  'uLut',
+  'uLutSize',
   'uOut'
 ] as const;
 

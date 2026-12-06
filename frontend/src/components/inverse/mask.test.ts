@@ -1,6 +1,22 @@
 import {
-  UndoStack, cloneLayers, compositeRgba, countInside, coverage, emptyLayers, emptyMask, fillRect, floodFill, invertMask,
-  maskToRgba, masksEqual, pointerToMask, resample, resampleLayers, rgbaToMask, stampDisc, strokeLine
+  UndoStack,
+  cloneLayers,
+  compositeRgba,
+  countInside,
+  coverage,
+  emptyLayers,
+  emptyMask,
+  fillRect,
+  floodFill,
+  invertMask,
+  maskToRgba,
+  masksEqual,
+  pointerToMask,
+  resample,
+  resampleLayers,
+  rgbaToMask,
+  stampDisc,
+  strokeLine
 } from './mask';
 
 describe('brush rasterisation', () => {

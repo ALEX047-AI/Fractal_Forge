@@ -58,9 +58,44 @@ Result:
  "baseline": {"method": "random", "best_loss": 0.08, "best_metrics": {}, "evaluations": 1500},
  "trace": [{"evals": 100, "best_loss": 0.3}],
  "evaluations": 1500, "elapsed_s": 3.2, "seed": 42, "method": "multilevel", "resolution": 96,
- "families": ["julia"], "engine": "numba", "reachable": true,
- "notes": ["..."], "ambiguity": "…or null"}
+ "families": ["julia"], "engine": "numba", "engine_version": "ffengine-1.0.0",
+ "algorithm": {"name": "inverse-search", "version": "1.1", "method": "multilevel"},
+ "reachable": true,
+ "notes": ["..."], "notes_i18n": [{"code": "note_unreachable", "params": {"iou": 0.80, "limit": 0.9},
+                                   "text": {"ru": "Цель недостижима …", "en": "The target is not reachable …"}}],
+ "ambiguity": "…or null",
+ "ambiguity_i18n": {"parts": [{"code": "note_ambiguous", "params": {"ranks": "1, 2"}, "text": {"ru": "…", "en": "…"}}],
+                    "text": {"ru": "…", "en": "…"}}}
 ```
+
+### Bilingual notes (`notes_i18n`, `ambiguity_i18n`)
+`notes` (Russian strings) and `ambiguity` (Russian string or `null`) are kept unchanged for
+compatibility. New clients should read:
+
+* `notes_i18n` — list of `{code, params, text: {ru, en}}`, one entry per element of `notes`
+  in the same order (`notes[i] == notes_i18n[i].text.ru`);
+* `ambiguity_i18n` — `null` or `{parts: [note…], text: {ru, en}}`, where `text.ru == ambiguity`.
+
+`code` is a key of `backend/messages/science.py`; `params` are the values substituted into the
+template (numbers are raw floats, e.g. `iou`, `error` as a fraction). Codes used in results:
+`note_unreachable {iou, limit}`, `note_roi_not_reproduced {error}`, `note_protected_changed {error}`,
+`note_beats_baseline {loss, baseline}`, `note_not_beats_baseline {loss, baseline}`,
+`note_ambiguous {ranks}`, `note_mirror_pair`, and in Formula Discovery
+`note_templates_equivalent {formulas}`, `note_no_template {iou}`, `note_descriptive`.
+
+### Algorithm version
+`algorithm.version` identifies the search procedure; it changes whenever the result for a fixed
+seed can change. `1.0` — Sobol → Nelder–Mead → polishing on the regular loss; `1.1` — the
+polishing additionally uses the escape-time hinge when the mask IoU of the most promising basin at
+the target resolution is below 0.90 (docs/INVERSE_FRACTAL_DESIGN.md). Saved experiments store
+`algorithm` and `engine_version` of their result (`null` for results computed before versioning)
+and `saved_with` (the version of the server that saved them); the candidates CSV ends with the
+columns `algorithm,engine_version`.
+
+### Errors
+Every 4xx error of these endpoints is `{"code", "detail", "params"}`; `detail` is localised by
+`Accept-Language` (Russian unless the client prefers English). Codes are listed in
+`backend/messages/science.py` (`inv_*` for inverse search and masks, `res_*` for research).
 `diff` colours: both = `#22d3ee` (cyan), target only (missing) = `#d946ef` (magenta),
 candidate only (extra) = `#f59e0b` (amber), neither = `#0b0d12`; protected-area pixels are
 outlined in white, ROI is tinted.
@@ -90,6 +125,8 @@ evaluations, elapsed_s, baseline}], summary}`.
               "complexity": 2, "loss": 0.07, "score": 0.09, "formula": "…", "free": {}, "params": {},
               "metrics": {}, "mask": "data:…", "diff": "data:…", "equivalent": true,
               "alternatives_within_family": ["…"], "evaluations": 800, "elapsed_s": 1.2}],
- "best": "julia", "equivalent": ["julia"], "notes": ["…"], "complexity_weight": 0.01,
+ "best": "julia", "equivalent": ["julia"], "notes": ["…"], "notes_i18n": [{"code": "note_descriptive", "params": {},
+ "text": {"ru": "…", "en": "…"}}], "algorithm": {"name": "formula-discovery", "version": "1.1",
+ "search": {"name": "inverse-search", "version": "1.1"}}, "complexity_weight": 0.01,
  "tolerance": 0.01, "seed": 42, "budget_per_family": 800, "resolution": 64, "elapsed_s": 9.1}
 ```

@@ -12,19 +12,26 @@
  *   drawn by WebGL with the server formulas and palette LUT; any GPU failure
  *   falls back to the server automatically.
  */
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Loader2 } from 'lucide-react';
-import { isAbort, renderImage } from '../api/client';
+import { errorText, isAbort, renderImage } from '../api/client';
 import type { ColorParams, FractalParams, RenderStats } from '../api/types';
 import { renderRequest, useFF } from '../lib/store';
-import { centerToScreen, DEEP_FAMILIES, hasHp, minSpanFor, panBy, planeToScreen, precisionOk, screenToPlane, zoomAt, type ViewLike } from '../lib/view';
-import { cn } from './ui';
+import {
+  centerToScreen,
+  DEEP_FAMILIES,
+  hasHp,
+  minSpanFor,
+  panBy,
+  planeToScreen,
+  precisionOk,
+  screenToPlane,
+  zoomAt,
+  type ViewLike
+} from '../lib/view';
+import { cn } from '../lib/cn';
 import type { ComputeMode } from './gpu2d/engine';
 import { useGpu2d, type GpuEngineInfo } from './gpu2d/useGpu2d';
-
-export interface CanvasHandle {
-  getImageUrl: () => string | null;
-}
 
 interface Props {
   params: FractalParams;
@@ -40,8 +47,9 @@ interface Props {
   maxPixels?: number;
   className?: string;
   showAxes?: boolean;
-  children?: React.ReactNode;
-  imageRef?: React.MutableRefObject<string | null>;
+  children?: ReactNode;
+  /** receives the object URL of the image currently on screen (CPU path) */
+  imageRef?: RefObject<string | null>;
   onPointerPlane?: (pt: { x: number; y: number } | null) => void;
   onPick?: (pt: { x: number; y: number }) => void;
   /** 2D compute engine: 'cpu' (default, server) or the browser GPU ('gpu' / 'auto'). */
@@ -67,9 +75,24 @@ const viewOf = (p: FractalParams): ViewLike => {
 };
 
 export default function FractalCanvas({
-  params, color, onView, onStats, onError, interactive = true, reportStatus = false, supersample = 1,
-  previewScale = 0.25, maxPixels = 2_400_000, className, showAxes, children, imageRef, onPointerPlane, onPick,
-  computeMode = 'cpu', onEngine
+  params,
+  color,
+  onView,
+  onStats,
+  onError,
+  interactive = true,
+  reportStatus = false,
+  supersample = 1,
+  previewScale = 0.25,
+  maxPixels = 2_400_000,
+  className,
+  showAxes,
+  children,
+  imageRef,
+  onPointerPlane,
+  onPick,
+  computeMode = 'cpu',
+  onEngine
 }: Props) {
   const { setStatus, t, notify } = useFF();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -79,6 +102,7 @@ export default function FractalCanvas({
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
   const urls = useRef<Set<string>>(new Set());
+  const shownUrl = useRef<string | null>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const wheelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const live = useRef<FractalParams>(params);
@@ -106,14 +130,27 @@ export default function FractalCanvas({
   const key = JSON.stringify(renderRequest(params, color, fullW, fullH, supersample));
 
   const gpu = useGpu2d({
-    mode: computeMode, params, color, width: fullW, height: fullH, supersample, lostMessage: t('gpu.lost'),
+    mode: computeMode,
+    params,
+    color,
+    width: fullW,
+    height: fullH,
+    supersample,
+    lostMessage: t('gpu.lost'),
     onFrame: (ms, info) => {
       setError(null);
       onError?.(null);
       onStats?.(null, ms);
       if (reportStatus) {
-        setStatus({ render: 'done', time: ms, progress: 1, width: fullW, height: fullH,
-          engine: t('gpu.engineGpu', { api: info.api === 'webgl1' ? 'WebGL1' : 'WebGL2' }), precisionOk: !info.lowPrecision });
+        setStatus({
+          render: 'done',
+          time: ms,
+          progress: 1,
+          width: fullW,
+          height: fullH,
+          engine: t('gpu.engineGpu', { api: info.api === 'webgl1' ? 'WebGL1' : 'WebGL2' }),
+          precisionOk: !info.lowPrecision
+        });
       }
     },
     onFail: (msg) => notify(t('gpu.failed', { why: msg }), 'warn')
@@ -144,30 +181,30 @@ export default function FractalCanvas({
         return false;
       }
       urls.current.add(url);
-      setShown((prev) => {
-        if (prev && prev.url !== url) {
-          const old = prev.url;
-          setTimeout(() => {
-            URL.revokeObjectURL(old);
-            urls.current.delete(old);
-          }, 1500);
-        }
-        return { url, view, w, h };
-      });
+      const old = shownUrl.current;
+      shownUrl.current = url;
+      if (old && old !== url) {
+        // Keep the previous image alive briefly: the <img> may still be decoding the new one.
+        setTimeout(() => {
+          URL.revokeObjectURL(old);
+          urls.current.delete(old);
+        }, 1500);
+      }
+      setShown({ url, view, w, h });
       if (imageRef) imageRef.current = url;
       return true;
     };
 
-    const timer = setTimeout(async () => {
+    const run = async () => {
       try {
         const pw = Math.max(8, Math.round(fullW * previewScale));
         const ph = Math.max(8, Math.round(fullH * previewScale));
         if (previewScale < 1 && fullW * fullH > 120_000) {
-          const pre = await renderImage(renderRequest(params, color, pw, ph, 1) as never, ctrl.signal);
+          const pre = await renderImage(renderRequest(params, color, pw, ph, 1), ctrl.signal);
           accept(pre.url, pw, ph);
           if (reportStatus) setStatus({ progress: 0.25 });
         }
-        const res = await renderImage(renderRequest(params, color, fullW, fullH, supersample) as never, ctrl.signal);
+        const res = await renderImage(renderRequest(params, color, fullW, fullH, supersample), ctrl.signal);
         if (!accept(res.url, fullW, fullH)) return;
         const ms = performance.now() - started;
         setError(null);
@@ -175,41 +212,54 @@ export default function FractalCanvas({
         onStats?.(res.stats, ms);
         if (reportStatus) {
           setStatus({
-            render: 'done', time: res.stats?.compute_ms ?? ms, progress: 1,
-            engine: res.stats?.cached ? 'cache' : (res.stats?.kind === 'escape' || res.stats?.kind === 'newton' || res.stats?.kind === 'lyapunov') ? 'CPU · JIT/NumPy' : 'CPU · NumPy',
+            render: 'done',
+            time: res.stats?.compute_ms ?? ms,
+            progress: 1,
+            engine: res.stats?.cached
+              ? 'cache'
+              : res.stats?.kind === 'escape' || res.stats?.kind === 'newton' || res.stats?.kind === 'lyapunov'
+                ? 'CPU · JIT/NumPy'
+                : 'CPU · NumPy',
             precisionOk: res.stats?.precision_ok ?? true
           });
         }
       } catch (e) {
         if (isAbort(e)) return;
         if (id !== seq.current) return;
-        const msg = String((e as Error).message || e);
+        const msg = errorText(e);
         setError(msg);
         onError?.(msg);
         if (reportStatus) setStatus({ render: 'error', progress: 0 });
       } finally {
         if (id === seq.current) setBusy(false);
       }
-    }, 35);
+    };
+    // short debounce: a drag or wheel burst produces many views, only the last one is rendered
+    const timer = setTimeout(() => void run(), 35);
 
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
+    // `key` encodes params, colour and output size; the callbacks are read at completion time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, size.w, size.h, useGpu]);
 
-  useEffect(() => () => {
-    urls.current.forEach((u) => URL.revokeObjectURL(u));
-    urls.current.clear();
+  useEffect(() => {
+    const owned = urls.current;
+    return () => {
+      owned.forEach((u) => URL.revokeObjectURL(u));
+      owned.clear();
+      if (wheelTimer.current) clearTimeout(wheelTimer.current);
+    };
   }, []);
 
   // ---------------------------------------------------------------- interaction
   const emit = useCallback((v: ViewLike, record: boolean) => onView?.(v, record), [onView]);
 
   const local = (e: { clientX: number; clientY: number }) => {
-    const r = boxRef.current!.getBoundingClientRect();
-    return { px: e.clientX - r.left, py: e.clientY - r.top };
+    const r = boxRef.current?.getBoundingClientRect();
+    return { px: e.clientX - (r?.left ?? 0), py: e.clientY - (r?.top ?? 0) };
   };
 
   const onWheel = useCallback(
@@ -223,7 +273,6 @@ export default function FractalCanvas({
       if (wheelTimer.current) clearTimeout(wheelTimer.current);
       wheelTimer.current = setTimeout(() => emit(viewOf(live.current), true), 450);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [interactive, onView, size.w, size.h, emit]
   );
 
@@ -264,14 +313,17 @@ export default function FractalCanvas({
   const onDoubleClick = (e: React.MouseEvent) => {
     if (!interactive || !onView) return;
     const { px, py } = local(e);
-    emit(zoomAt(viewOf(live.current), e.shiftKey ? 0.5 : 2, px, py, size.w, size.h, minSpanFor(live.current.fractal)), true);
+    emit(
+      zoomAt(viewOf(live.current), e.shiftKey ? 0.5 : 2, px, py, size.w, size.h, minSpanFor(live.current.fractal)),
+      true
+    );
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!interactive || !onView) return;
     const v = viewOf(live.current);
     const step = size.w * 0.08;
     const ms = minSpanFor(live.current.fractal);
-    const map: Record<string, () => ViewLike> = {
+    const map: Partial<Record<string, () => ViewLike>> = {
       ArrowLeft: () => panBy(v, step, 0, size.w),
       ArrowRight: () => panBy(v, -step, 0, size.w),
       ArrowUp: () => panBy(v, 0, step, size.w),
@@ -319,7 +371,11 @@ export default function FractalCanvas({
       }}
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
-      className={cn('relative h-full w-full select-none overflow-hidden bg-black outline-none', interactive && 'cursor-crosshair active:cursor-grabbing', className)}
+      className={cn(
+        'relative h-full w-full select-none overflow-hidden bg-black outline-none',
+        interactive && 'cursor-crosshair active:cursor-grabbing',
+        className
+      )}
       style={{ touchAction: 'none' }}
     >
       <canvas
@@ -345,8 +401,11 @@ export default function FractalCanvas({
         </div>
       ) : null}
       {deep ? (
-        <div data-testid="deep-badge" title={t('deep.badgeHint')}
-          className="pointer-events-none absolute left-2 top-2 rounded-[3px] border border-ff-accent/60 bg-ff-panel/85 px-2 py-1 text-[10.5px] text-ff-ink">
+        <div
+          data-testid="deep-badge"
+          title={t('deep.badgeHint')}
+          className="pointer-events-none absolute left-2 top-2 rounded-[3px] border border-ff-accent/60 bg-ff-panel/85 px-2 py-1 text-[10.5px] text-ff-ink"
+        >
           {t('deep.badge')}
         </div>
       ) : !precise ? (
@@ -359,7 +418,10 @@ export default function FractalCanvas({
         </div>
       ) : null}
       {error ? (
-        <div role="alert" className="absolute inset-x-6 bottom-6 border border-ff-err/50 bg-ff-panel/95 px-3 py-2 text-[11.5px] text-ff-err">
+        <div
+          role="alert"
+          className="absolute inset-x-6 bottom-6 border border-ff-err/50 bg-ff-panel/95 px-3 py-2 text-[11.5px] text-ff-err"
+        >
           {error}
         </div>
       ) : null}
@@ -373,9 +435,15 @@ function Axes({ view, w, h }: { view: ViewLike; w: number; h: number }) {
   const origin = planeToScreen(view, 0, 0, w, h);
   return (
     <svg className="pointer-events-none absolute inset-0" width={w} height={h} aria-hidden>
-      {origin.py >= 0 && origin.py <= h ? <line x1={0} x2={w} y1={origin.py} y2={origin.py} stroke="rgba(255,255,255,0.35)" strokeDasharray="4 4" /> : null}
-      {origin.px >= 0 && origin.px <= w ? <line y1={0} y2={h} x1={origin.px} x2={origin.px} stroke="rgba(255,255,255,0.35)" strokeDasharray="4 4" /> : null}
-      <text x={6} y={h - 8} fill="rgba(255,255,255,0.55)" fontSize={10} fontFamily="monospace">Re →  Im ↑</text>
+      {origin.py >= 0 && origin.py <= h ? (
+        <line x1={0} x2={w} y1={origin.py} y2={origin.py} stroke="rgba(255,255,255,0.35)" strokeDasharray="4 4" />
+      ) : null}
+      {origin.px >= 0 && origin.px <= w ? (
+        <line y1={0} y2={h} x1={origin.px} x2={origin.px} stroke="rgba(255,255,255,0.35)" strokeDasharray="4 4" />
+      ) : null}
+      <text x={6} y={h - 8} fill="rgba(255,255,255,0.55)" fontSize={10} fontFamily="monospace">
+        Re → Im ↑
+      </text>
     </svg>
   );
 }

@@ -3,11 +3,9 @@ import { useState } from 'react';
 import { BookOpen, Cpu, Plus, Search, ShieldCheck, Sigma, Trash2 } from 'lucide-react';
 import type { FormulaAnalysis, FormulaExample, SavedFormula } from '../../api/types';
 import { useFF } from '../../lib/store';
-import { Button, Chip, IconButton, KeyValue, Note, NumberInput, SectionTitle, TextInput, cn } from '../ui';
-import { MAX_PARAMS, filterExamples, groupExamples, paramNameError, serverMessage, type ExampleDoc } from './formulaText';
-
-/** A library example with the optional documentation fields served by backend/formula EXAMPLES. */
-export type RichExample = FormulaExample & ExampleDoc;
+import { Button, Chip, IconButton, KeyValue, Note, NumberInput, SectionTitle, TextInput } from '../ui';
+import { cn } from '../../lib/cn';
+import { MAX_PARAMS, filterExamples, groupExamples, paramNameError } from './formulaText';
 
 export type FormulaParamMap = Record<string, [number, number]>;
 
@@ -22,14 +20,22 @@ export function AnalysisView({ analysis }: { analysis: FormulaAnalysis | null })
     <div className="space-y-1.5">
       <div>
         <span className="text-[10.5px] text-ff-mute">{t('flab.canonical')}</span>
-        <div className="mt-0.5 break-all border border-ff-line bg-ff-bg/70 px-2 py-1 font-mono text-[11.5px] text-ff-cyan">{analysis.canonical}</div>
+        <div className="mt-0.5 break-all border border-ff-line bg-ff-bg/70 px-2 py-1 font-mono text-[11.5px] text-ff-cyan">
+          {analysis.canonical}
+        </div>
       </div>
       <KeyValue
         label={t('flab.variables')}
         mono={false}
         value={
           <span className="flex flex-wrap justify-end gap-1">
-            {(analysis.variables || []).length ? (analysis.variables || []).map((v) => <Chip key={v} tone="accent">{v}</Chip>) : t('flab.none')}
+            {(analysis.variables || []).length
+              ? (analysis.variables || []).map((v) => (
+                  <Chip key={v} tone="accent">
+                    {v}
+                  </Chip>
+                ))
+              : t('flab.none')}
           </span>
         }
       />
@@ -38,20 +44,30 @@ export function AnalysisView({ analysis }: { analysis: FormulaAnalysis | null })
         mono={false}
         value={
           <span className="flex flex-wrap justify-end gap-1">
-            {(analysis.functions || []).length ? (analysis.functions || []).map((v) => <Chip key={v} tone="cyan">{v}</Chip>) : t('flab.none')}
+            {(analysis.functions || []).length
+              ? (analysis.functions || []).map((v) => (
+                  <Chip key={v} tone="cyan">
+                    {v}
+                  </Chip>
+                ))
+              : t('flab.none')}
           </span>
         }
       />
       <KeyValue label={t('flab.nodes')} value={analysis.nodes ?? '—'} />
       <KeyValue
         label={t('flab.degree')}
-        value={analysis.degree === null || analysis.degree === undefined ? t('flab.degreeNone') : Number(analysis.degree.toFixed(4))}
+        value={
+          analysis.degree === null || analysis.degree === undefined
+            ? t('flab.degreeNone')
+            : Number(analysis.degree.toFixed(4))
+        }
       />
       {(analysis.warnings || []).length ? (
         <Note tone="warn">
           <ul className="space-y-0.5">
             {(analysis.warnings || []).map((w) => (
-              <li key={w}>{serverMessage(w, t)}</li>
+              <li key={w}>{w}</li>
             ))}
           </ul>
         </Note>
@@ -68,8 +84,16 @@ export function AnalysisView({ analysis }: { analysis: FormulaAnalysis | null })
 
 // ------------------------------------------------------------------ parameters
 
-export function ParamsEditor({ params, onChange, reserved, unused }: {
-  params: FormulaParamMap; onChange: (p: FormulaParamMap) => void; reserved: string[]; unused: string[];
+export function ParamsEditor({
+  params,
+  onChange,
+  reserved,
+  unused
+}: {
+  params: FormulaParamMap;
+  onChange: (p: FormulaParamMap) => void;
+  reserved: string[];
+  unused: string[];
 }) {
   const { t } = useFF();
   const [draft, setDraft] = useState('');
@@ -88,9 +112,7 @@ export function ParamsEditor({ params, onChange, reserved, unused }: {
     onChange({ ...params, [name]: next });
   };
   const remove = (name: string) => {
-    const next = { ...params };
-    delete next[name];
-    onChange(next);
+    onChange(Object.fromEntries(Object.entries(params).filter(([k]) => k !== name)));
   };
 
   return (
@@ -109,12 +131,34 @@ export function ParamsEditor({ params, onChange, reserved, unused }: {
           {names.map((n) => (
             <div key={n} className="grid grid-cols-[64px_1fr_1fr_28px] items-center gap-1">
               <span className="flex min-w-0 flex-col">
-                <span className="truncate font-mono text-[11.5px] text-ff-ok" title={n}>{n}</span>
+                <span className="truncate font-mono text-[11.5px] text-ff-ok" title={n}>
+                  {n}
+                </span>
                 {unused.includes(n) ? <span className="text-[9px] text-ff-warn">{t('flab.param.unused')}</span> : null}
               </span>
-              <NumberInput value={params[n][0]} step={0.01} min={-1000} max={1000} onChange={(v) => set(n, 0, v)} ariaLabel={`${n} Re`} />
-              <NumberInput value={params[n][1]} step={0.01} min={-1000} max={1000} onChange={(v) => set(n, 1, v)} ariaLabel={`${n} Im`} />
-              <IconButton icon={Trash2} label={t('flab.param.remove', { name: n })} onClick={() => remove(n)} size={12} className="hover:text-ff-err" />
+              <NumberInput
+                value={params[n][0]}
+                step={0.01}
+                min={-1000}
+                max={1000}
+                onChange={(v) => set(n, 0, v)}
+                ariaLabel={`${n} Re`}
+              />
+              <NumberInput
+                value={params[n][1]}
+                step={0.01}
+                min={-1000}
+                max={1000}
+                onChange={(v) => set(n, 1, v)}
+                ariaLabel={`${n} Im`}
+              />
+              <IconButton
+                icon={Trash2}
+                label={t('flab.param.remove', { name: n })}
+                onClick={() => remove(n)}
+                size={12}
+                className="hover:text-ff-err"
+              />
             </div>
           ))}
         </div>
@@ -137,7 +181,15 @@ export function ParamsEditor({ params, onChange, reserved, unused }: {
           icon={Plus}
           onClick={add}
           disabled={!candidate || !!err}
-          title={names.length >= MAX_PARAMS ? t('flab.param.errLimit') : err ? t(err) : !candidate ? t('flab.param.errEmpty') : undefined}
+          title={
+            names.length >= MAX_PARAMS
+              ? t('flab.param.errLimit')
+              : err
+                ? t(err)
+                : !candidate
+                  ? t('flab.param.errEmpty')
+                  : undefined
+          }
         >
           {t('flab.param.add')}
         </Button>
@@ -150,10 +202,17 @@ export function ParamsEditor({ params, onChange, reserved, unused }: {
 
 // ------------------------------------------------------------------ library
 
-export function FormulaLibrary({ examples, saved, onExample, onSaved, onDelete, activeExample }: {
-  examples: RichExample[] | null;
+export function FormulaLibrary({
+  examples,
+  saved,
+  onExample,
+  onSaved,
+  onDelete,
+  activeExample
+}: {
+  examples: FormulaExample[] | null;
   saved: SavedFormula[];
-  onExample: (e: RichExample) => void;
+  onExample: (e: FormulaExample) => void;
   onSaved: (f: SavedFormula) => void;
   onDelete: (f: SavedFormula) => void;
   activeExample: string | null;
@@ -176,7 +235,11 @@ export function FormulaLibrary({ examples, saved, onExample, onSaved, onDelete, 
         ) : (
           <>
             <div className="relative mb-1.5">
-              <Search size={11} className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-ff-mute" aria-hidden />
+              <Search
+                size={11}
+                className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-ff-mute"
+                aria-hidden
+              />
               <TextInput
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -185,7 +248,9 @@ export function FormulaLibrary({ examples, saved, onExample, onSaved, onDelete, 
                 className="pl-5"
               />
             </div>
-            {groups.length === 0 ? <p className="text-[10.5px] italic text-ff-mute">{t('flab.noExamplesFound')}</p> : null}
+            {groups.length === 0 ? (
+              <p className="text-[10.5px] italic text-ff-mute">{t('flab.noExamplesFound')}</p>
+            ) : null}
             <div className="space-y-2">
               {groups.map((g) => (
                 <div key={g.family}>
@@ -200,18 +265,30 @@ export function FormulaLibrary({ examples, saved, onExample, onSaved, onDelete, 
                         type="button"
                         onClick={() => onExample(e)}
                         title={t('flab.load', { name: label(e.name) })}
-                        className={cn('flex w-full flex-col gap-0.5 border-b border-ff-line/50 px-2 py-1.5 text-left last:border-0',
-                          activeExample === e.id ? 'bg-ff-accent/10' : 'hover:bg-ff-raise')}
+                        className={cn(
+                          'flex w-full flex-col gap-0.5 border-b border-ff-line/50 px-2 py-1.5 text-left last:border-0',
+                          activeExample === e.id ? 'bg-ff-accent/10' : 'hover:bg-ff-raise'
+                        )}
                       >
                         <span className="flex items-center justify-between gap-2">
                           <span className="truncate text-[11.5px] text-ff-ink">{label(e.name)}</span>
-                          <span className="shrink-0 text-[9.5px] uppercase text-ff-mute">{t(`flab.modeShort.${e.mode}`)}</span>
+                          <span className="shrink-0 text-[9.5px] uppercase text-ff-mute">
+                            {t(`flab.modeShort.${e.mode}`)}
+                          </span>
                         </span>
                         <span className="truncate font-mono text-[10px] text-ff-cyan/90">{e.formula}</span>
-                        {e.description ? <span className="line-clamp-3 text-[10px] leading-snug text-ff-dim">{label(e.description)}</span> : null}
-                        {Object.keys(e.params || {}).length ? (
+                        {e.description ? (
+                          <span className="line-clamp-3 text-[10px] leading-snug text-ff-dim">
+                            {label(e.description)}
+                          </span>
+                        ) : null}
+                        {Object.keys(e.params).length ? (
                           <span className="font-mono text-[9.5px] text-ff-ok">
-                            {Object.entries(e.params).map(([k, v]) => `${k} = ${v[0]}${v[1] ? `${v[1] < 0 ? '−' : '+'}${Math.abs(v[1])}i` : ''}`).join(', ')}
+                            {Object.entries(e.params)
+                              .map(
+                                ([k, v]) => `${k} = ${v[0]}${v[1] ? `${v[1] < 0 ? '−' : '+'}${Math.abs(v[1])}i` : ''}`
+                              )
+                              .join(', ')}
                           </span>
                         ) : null}
                       </button>
@@ -230,15 +307,31 @@ export function FormulaLibrary({ examples, saved, onExample, onSaved, onDelete, 
         ) : (
           <div className="border border-ff-line">
             {saved.map((f) => (
-              <div key={f.id} className="group flex items-stretch border-b border-ff-line/50 last:border-0 hover:bg-ff-raise">
-                <button type="button" onClick={() => onSaved(f)} title={t('flab.load', { name: f.name })} className="min-w-0 flex-1 px-2 py-1.5 text-left">
+              <div
+                key={f.id}
+                className="group flex items-stretch border-b border-ff-line/50 last:border-0 hover:bg-ff-raise"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSaved(f)}
+                  title={t('flab.load', { name: f.name })}
+                  className="min-w-0 flex-1 px-2 py-1.5 text-left"
+                >
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate text-[11.5px] text-ff-ink">{f.name}</span>
-                    <span className="shrink-0 text-[9.5px] uppercase text-ff-mute">{t(`flab.modeShort.${f.mode}`)}</span>
+                    <span className="shrink-0 text-[9.5px] uppercase text-ff-mute">
+                      {t(`flab.modeShort.${f.mode}`)}
+                    </span>
                   </span>
                   <span className="block truncate font-mono text-[10px] text-ff-cyan/90">{f.formula}</span>
                 </button>
-                <IconButton icon={Trash2} label={t('common.delete')} onClick={() => onDelete(f)} size={12} className="my-auto mr-1 shrink-0 hover:text-ff-err" />
+                <IconButton
+                  icon={Trash2}
+                  label={t('common.delete')}
+                  onClick={() => onDelete(f)}
+                  size={12}
+                  className="my-auto mr-1 shrink-0 hover:text-ff-err"
+                />
               </div>
             ))}
           </div>
@@ -265,8 +358,16 @@ const COMPLEX_FACTS: [string, string][] = [
   ['(abs(re(z)) + abs(im(z))*i)^2', 'folding']
 ];
 
-export function FormulaReference({ functions, constants, variables, onInsert }: {
-  functions: string[]; constants: string[]; variables: string[]; onInsert: (text: string, caretBack?: number) => void;
+export function FormulaReference({
+  functions,
+  constants,
+  variables,
+  onInsert
+}: {
+  functions: string[];
+  constants: string[];
+  variables: string[];
+  onInsert: (text: string, caretBack?: number) => void;
 }) {
   const { t } = useFF();
   const row = (name: string, desc: string, insert: string, back = 0, cls = 'text-ff-cyan') => (
@@ -307,16 +408,27 @@ export function FormulaReference({ functions, constants, variables, onInsert }: 
       </div>
       <div>
         <SectionTitle>{t('flab.ref.variables')}</SectionTitle>
-        <div className="border border-ff-line">{variables.map((v) => row(v, t(`flab.var.${v}`), v, 0, 'text-ff-accent'))}</div>
+        <div className="border border-ff-line">
+          {variables.map((v) => row(v, t(`flab.var.${v}`), v, 0, 'text-ff-accent'))}
+        </div>
       </div>
       <div>
         <SectionTitle>{t('flab.ref.constants')}</SectionTitle>
-        <div className="border border-ff-line">{constants.map((v) => row(v, t(`flab.const.${v}`), v, 0, 'text-ff-warn'))}</div>
+        <div className="border border-ff-line">
+          {constants.map((v) => row(v, t(`flab.const.${v}`), v, 0, 'text-ff-warn'))}
+        </div>
       </div>
       <div>
         <SectionTitle>{t('flab.ref.functions')}</SectionTitle>
         <div className="border border-ff-line">
-          {functions.map((f) => row(f === 'pow' ? 'pow(a, b)' : `${f}(z)`, fnDesc(f), f === 'pow' ? 'pow(, )' : `${f}()`, f === 'pow' ? 3 : 1))}
+          {functions.map((f) =>
+            row(
+              f === 'pow' ? 'pow(a, b)' : `${f}(z)`,
+              fnDesc(f),
+              f === 'pow' ? 'pow(, )' : `${f}()`,
+              f === 'pow' ? 3 : 1
+            )
+          )}
         </div>
       </div>
       <div>

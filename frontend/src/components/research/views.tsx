@@ -1,13 +1,26 @@
 /** Result views of the research studies (resolution, sensitivity, comparison). */
 import React from 'react';
 import { useFF } from '../../lib/store';
-import { Chip, KeyValue, cn } from '../ui';
-import { ErrorBarChart, LogLogChart, SERIES_COLORS } from './charts';
+import { Chip, KeyValue } from '../ui';
+import { cn } from '../../lib/cn';
+import { ErrorBarChart, LogLogChart } from './charts';
+import { SERIES_COLORS } from './chartColors';
 import type { CompareResult, ResolutionResult, SensitivityResult } from './lib';
 import { fmt, fmtPct, fmtSigned, interceptThroughMean } from './lib';
-import { useLogLogLabels } from './parts';
 
-function Box({ title, right, children, className }: { title: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
+import { useLogLogLabels } from './hooks';
+
+function Box({
+  title,
+  right,
+  children,
+  className
+}: {
+  title: string;
+  right?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <section className={cn('min-w-0 border border-ff-line bg-ff-panel', className)}>
       <header className="flex h-8 items-center justify-between gap-2 border-b border-ff-line px-2.5">
@@ -31,7 +44,14 @@ export function ResolutionView({ result }: { result: ResolutionResult }) {
             points={result.rows.map((r) => ({ x: r.resolution, y: r.dimension, lo: r.ci_low, hi: r.ci_high }))}
             xLabel={t('research.axis.resolution')}
             yLabel={t('research.axis.d')}
-            reference={ref ? { value: ref.value, label: `${t('research.reference')} ${fmt(ref.value)}${ref.formula ? ` (${ref.formula})` : ''}` } : null}
+            reference={
+              ref
+                ? {
+                    value: ref.value,
+                    label: `${t('research.reference')} ${fmt(ref.value)}${ref.formula ? ` (${ref.formula})` : ''}`
+                  }
+                : null
+            }
             ariaLabel={t('research.res.chart')}
             seriesLabel={t('research.dEstimate')}
             ciLabel={t('research.ci95')}
@@ -56,7 +76,9 @@ export function ResolutionView({ result }: { result: ResolutionResult }) {
                 <tr key={r.resolution}>
                   <td className="num">{r.resolution}²</td>
                   <td className="num text-ff-accent">{fmt(r.dimension)}</td>
-                  <td className="num">[{fmt(r.ci_low, 3)}; {fmt(r.ci_high, 3)}]</td>
+                  <td className="num">
+                    [{fmt(r.ci_low, 3)}; {fmt(r.ci_high, 3)}]
+                  </td>
                   <td className="num">{fmt(r.r_squared, 5)}</td>
                   <td className="num">{r.scales}</td>
                   {ref ? <td className="num">{fmtSigned(r.dimension - ref.value)}</td> : null}
@@ -77,10 +99,19 @@ export function SensitivityView({ result }: { result: SensitivityResult }) {
   return (
     <div className="space-y-2">
       <div className="grid gap-2 xl:grid-cols-[minmax(0,1fr)_220px]">
-        <Box title={t('research.sens.chart', { p: result.parameter })} right={<Chip tone="accent">{t(`research.target.${result.target}`)}</Chip>}>
+        <Box
+          title={t('research.sens.chart', { p: result.parameter })}
+          right={<Chip tone="accent">{t(`research.target.${result.target}`)}</Chip>}
+        >
           <div className="p-2">
             <ErrorBarChart
-              points={result.rows.map((r) => ({ x: r.value, y: r.dimension, lo: r.ci_low, hi: r.ci_high, note: r.error || undefined }))}
+              points={result.rows.map((r) => ({
+                x: r.value,
+                y: r.dimension,
+                lo: r.ci_low,
+                hi: r.ci_high,
+                note: r.error || undefined
+              }))}
               xLabel={result.parameter}
               yLabel={t('research.axis.d')}
               ariaLabel={t('research.sens.chart', { p: result.parameter })}
@@ -128,7 +159,9 @@ export function SensitivityView({ result }: { result: SensitivityResult }) {
                   <td className="num">{r.ci_low !== null ? `[${fmt(r.ci_low, 3)}; ${fmt(r.ci_high, 3)}]` : '—'}</td>
                   <td className="num">{fmt(r.r_squared, 5)}</td>
                   <td className="num">{fmtPct(r.fill_fraction)}</td>
-                  <td className="max-w-[320px] text-[10.5px]">{r.error ? <span className="text-ff-err">{r.error}</span> : <span className="text-ff-ok">OK</span>}</td>
+                  <td className="max-w-[320px] text-[10.5px]">
+                    {r.error ? <span className="text-ff-err">{r.error}</span> : <span className="text-ff-ok">OK</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -163,16 +196,21 @@ export function CompareView({ result }: { result: CompareResult }) {
               {result.rows.map((r, i) => (
                 <tr key={i}>
                   <td>
-                    <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }} />
+                    <span
+                      className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                      style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }}
+                    />
                     {r.label}
                   </td>
                   <td className="font-mono text-[10.5px]">{r.fractal}</td>
                   <td className="text-[10.5px]">{t(`research.target.${r.target}`)}</td>
                   <td className="num text-ff-accent">{fmt(r.dimension)}</td>
-                  <td className="num">[{fmt(r.ci_low, 3)}; {fmt(r.ci_high, 3)}]</td>
+                  <td className="num">
+                    [{fmt(r.ci_low, 3)}; {fmt(r.ci_high, 3)}]
+                  </td>
                   <td className="num">{fmt(r.r_squared, 5)}</td>
                   <td className="num">{fmtPct(r.fill_fraction)}</td>
-                  <td className="num">{r.reference !== null && r.reference !== undefined ? fmt(r.reference) : '—'}</td>
+                  <td className="num">{r.reference !== null ? fmt(r.reference) : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -182,9 +220,17 @@ export function CompareView({ result }: { result: CompareResult }) {
       <div className="grid gap-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
         <Box title={t('research.loglog')}>
           <div className="p-2">
-            <LogLogChart labels={labels} height={260}
-              series={result.rows.map((r, i) => ({ key: String(i), label: r.label, rows: r.rows, dimension: r.dimension,
-                intercept: interceptThroughMean(r.rows, r.dimension) }))} />
+            <LogLogChart
+              labels={labels}
+              height={260}
+              series={result.rows.map((r, i) => ({
+                key: String(i),
+                label: r.label,
+                rows: r.rows,
+                dimension: r.dimension,
+                intercept: interceptThroughMean(r.rows, r.dimension)
+              }))}
+            />
           </div>
         </Box>
         <Box title={t('research.cmp.masks')}>
@@ -192,12 +238,20 @@ export function CompareView({ result }: { result: CompareResult }) {
             {result.rows.map((r, i) => (
               <figure key={i} className="min-w-0">
                 {r.mask_png ? (
-                  <img src={r.mask_png} alt={`${t('research.mask')}: ${r.label}`} className="w-full border bg-black"
-                    style={{ borderColor: SERIES_COLORS[i % SERIES_COLORS.length], imageRendering: 'pixelated' }} />
+                  <img
+                    src={r.mask_png}
+                    alt={`${t('research.mask')}: ${r.label}`}
+                    className="w-full border bg-black"
+                    style={{ borderColor: SERIES_COLORS[i % SERIES_COLORS.length], imageRendering: 'pixelated' }}
+                  />
                 ) : (
-                  <div className="flex aspect-square items-center justify-center border border-dashed border-ff-line text-[10px] text-ff-mute">{t('research.maskNotStored')}</div>
+                  <div className="flex aspect-square items-center justify-center border border-dashed border-ff-line text-[10px] text-ff-mute">
+                    {t('research.maskNotStored')}
+                  </div>
                 )}
-                <figcaption className="mt-0.5 truncate text-[10px] text-ff-dim" title={r.label}>{r.label}</figcaption>
+                <figcaption className="mt-0.5 truncate text-[10px] text-ff-dim" title={r.label}>
+                  {r.label}
+                </figcaption>
               </figure>
             ))}
           </div>

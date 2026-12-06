@@ -67,7 +67,14 @@ export function boundingRadius(s: Pick<Studio3DSettings, 'shape' | 'power'>): nu
 
 export function buildUniforms(s: Studio3DSettings, stops: Stop[]): UniformSet {
   const b = cameraBasis(s);
-  const packed = packStops(s.colorSource === 'custom' ? [{ pos: 0, color: s.colorA }, { pos: 1, color: s.colorB }] : stops);
+  const packed = packStops(
+    s.colorSource === 'custom'
+      ? [
+          { pos: 0, color: s.colorA },
+          { pos: 1, color: s.colorB }
+        ]
+      : stops
+  );
   return {
     uEye: { type: '3f', value: b.eye },
     uFwd: { type: '3f', value: b.forward },
@@ -76,7 +83,10 @@ export function buildUniforms(s: Studio3DSettings, stops: Stop[]): UniformSet {
     uTanHalf: { type: '1f', value: b.tanHalfFov },
     uShape: { type: '1i', value: s.shape === 'menger' ? 1 : 0 },
     uPower: { type: '1f', value: clamp(s.power, 2, 16) },
-    uIter: { type: '1i', value: s.shape === 'menger' ? clamp(Math.round(s.mengerLevel), 1, 7) : clamp(Math.round(s.iterations), 1, 30) },
+    uIter: {
+      type: '1i',
+      value: s.shape === 'menger' ? clamp(Math.round(s.mengerLevel), 1, 7) : clamp(Math.round(s.iterations), 1, 30)
+    },
     uBail: { type: '1f', value: s.bailout },
     uMaxSteps: { type: '1i', value: clamp(Math.round(s.maxSteps), 16, 512) },
     uEps: { type: '1f', value: s.epsilon },
@@ -99,7 +109,13 @@ export function buildUniforms(s: Studio3DSettings, stops: Stop[]): UniformSet {
 }
 
 /** Canvas backing-store size for a CSS box, device-pixel ratio and render scale (capped pixel budget). */
-export function canvasSize(cssW: number, cssH: number, dpr: number, scale: number, maxPixels = 2_400_000): { width: number; height: number } {
+export function canvasSize(
+  cssW: number,
+  cssH: number,
+  dpr: number,
+  scale: number,
+  maxPixels = 2_400_000
+): { width: number; height: number } {
   const k = Math.min(Math.max(dpr, 1), 2) * clamp(scale, 0.1, 1);
   let w = Math.max(1, Math.round(cssW * k));
   let h = Math.max(1, Math.round(cssH * k));
@@ -131,7 +147,10 @@ export function fitCpuSize(aspect: number, width: number): { width: number; heig
     h = CPU_LIMITS.maxHeight;
     w = Math.round(h * a);
   }
-  return { width: clamp(w, CPU_LIMITS.minSide, CPU_LIMITS.maxWidth), height: clamp(h, CPU_LIMITS.minSide, CPU_LIMITS.maxHeight) };
+  return {
+    width: clamp(w, CPU_LIMITS.minSide, CPU_LIMITS.maxWidth),
+    height: clamp(h, CPU_LIMITS.minSide, CPU_LIMITS.maxHeight)
+  };
 }
 
 export interface Render3DRequest {
@@ -156,13 +175,23 @@ export interface Render3DRequest {
 const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
 
 /** Body for POST /api/render3d (schemas.Render3DIn) with the same scene as the GPU view. */
-export function buildCpuRequest(s: Studio3DSettings, paletteId: string, stops: Stop[], width: number, height: number): Render3DRequest {
+export function buildCpuRequest(
+  s: Studio3DSettings,
+  paletteId: string,
+  stops: Stop[],
+  width: number,
+  height: number
+): Render3DRequest {
   const l = lightDirection(s.lightAzimuth, s.lightElevation);
-  const useStops = s.colorSource === 'custom'
-    ? [{ pos: 0, color: s.colorA }, { pos: 1, color: s.colorB }]
-    : sortStops(stops)
-      .filter((x) => Number.isFinite(x.pos) && /^#[0-9a-fA-F]{6}$/.test(x.color))
-      .map((x) => ({ pos: clamp(x.pos, 0, 1), color: x.color }));
+  const useStops =
+    s.colorSource === 'custom'
+      ? [
+          { pos: 0, color: s.colorA },
+          { pos: 1, color: s.colorB }
+        ]
+      : sortStops(stops)
+          .filter((x) => Number.isFinite(x.pos) && /^#[0-9a-fA-F]{6}$/.test(x.color))
+          .map((x) => ({ pos: clamp(x.pos, 0, 1), color: x.color }));
   return {
     shape: s.shape,
     power: clamp(s.power, 2, 16),

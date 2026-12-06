@@ -8,12 +8,15 @@ Measures, through ``compute_field`` (the production path, banded):
 cold = first call including kernel compilation, warm = median of 3 calls with a
 cached kernel, numpy = median of 2 interpreter calls.  Prints a Markdown table.
 """
+
 from __future__ import annotations
 
 import platform
 import statistics
 import sys
 import time
+from collections.abc import Callable
+from functools import partial
 
 import numpy as np
 
@@ -32,7 +35,7 @@ CASES = [
 ]
 
 
-def _time(fn, repeat: int) -> float:
+def _time(fn: Callable[[], object], repeat: int) -> float:
     out = []
     for _ in range(repeat):
         t0 = time.perf_counter()
@@ -42,20 +45,33 @@ def _time(fn, repeat: int) -> float:
 
 
 def main(width: int = 1024, height: int = 768, max_iter: int = 250) -> None:
-    print(f"python {platform.python_version()}, numpy {np.__version__}, formula JIT: {compiler.REASON}, "
-          f"cmul={compiler.CMUL}")
+    """Print the benchmark table for a ``width`` × ``height`` canvas."""
+    print(
+        f"python {platform.python_version()}, numpy {np.__version__}, formula JIT: {compiler.REASON}, "
+        f"cmul={compiler.CMUL}"
+    )
     if compiler.AVAILABLE:
-        import numba
+        import numba  # noqa: PLC0415 - optional dependency (JIT available)
 
         print(f"numba threads: {numba.get_num_threads()}")
     print(f"canvas {width}x{height}, max_iter {max_iter}\n")
     print("| formula | mode | NumPy, ms | JIT cold (compile+run), ms | compile, ms | JIT warm, ms | speed-up (warm) |")
     print("|---|---|---:|---:|---:|---:|---:|")
     for src, mode, params, radius, (cx, cy, span), (cre, cim) in CASES:
-        p = FractalParams(fractal="formula", formula=src, formula_mode=mode, formula_params=params,
-                          escape_radius=radius, center_x=cx, center_y=cy, span=span, c_re=cre, c_im=cim,
-                          max_iter=max_iter)
-        t_np = _time(lambda: compute_field(p, width, height, use_fast=False), 2)
+        p = FractalParams(
+            fractal="formula",
+            formula=src,
+            formula_mode=mode,
+            formula_params=params,
+            escape_radius=radius,
+            center_x=cx,
+            center_y=cy,
+            span=span,
+            c_re=cre,
+            c_im=cim,
+            max_iter=max_iter,
+        )
+        t_np = _time(partial(compute_field, p, width, height, use_fast=False), 2)
         if not compiler.AVAILABLE:
             print(f"| `{src}` | {mode} | {t_np:.0f} | — | — | — | — |")
             continue
@@ -64,7 +80,7 @@ def main(width: int = 1024, height: int = 768, max_iter: int = 250) -> None:
         f = compute_field(p, width, height)
         cold = (time.perf_counter() - t0) * 1000
         comp = f.meta["formula"].get("compile_ms", float("nan"))
-        warm = _time(lambda: compute_field(p, width, height), 3)
+        warm = _time(partial(compute_field, p, width, height), 3)
         print(f"| `{src}` | {mode} | {t_np:.0f} | {cold:.0f} | {comp:.0f} | {warm:.0f} | {t_np / warm:.1f}x |")
         sys.stdout.flush()
 

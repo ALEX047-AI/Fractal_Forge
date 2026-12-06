@@ -52,9 +52,12 @@ export default function ReferenceModal({ open, onClose, settings, paletteId, sto
     else cancel();
   }, [open, cancel]);
 
-  useEffect(() => () => {
-    if (gpuUrlRef.current) URL.revokeObjectURL(gpuUrlRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (gpuUrlRef.current) URL.revokeObjectURL(gpuUrlRef.current);
+    },
+    []
+  );
 
   const pixels = size.width * size.height;
 
@@ -74,23 +77,34 @@ export default function ReferenceModal({ open, onClose, settings, paletteId, sto
               className="w-[150px]"
               value={width}
               onChange={setWidth}
-              options={WIDTHS.map((w) => ({ value: w, label: `${fitCpuSize(aspect, Number(w)).width}×${fitCpuSize(aspect, Number(w)).height}` }))}
+              options={WIDTHS.map((w) => ({
+                value: w,
+                label: `${fitCpuSize(aspect, Number(w)).width}×${fitCpuSize(aspect, Number(w)).height}`
+              }))}
             />
           </div>
           {busy ? (
-            <Button icon={Square} variant="danger" onClick={cancel}>{t('common.stop')}</Button>
+            <Button icon={Square} variant="danger" onClick={cancel}>
+              {t('common.stop')}
+            </Button>
           ) : (
-            <Button icon={RefreshCw} onClick={() => void run()}>{t('s3d.ref.rerender')}</Button>
+            <Button icon={RefreshCw} onClick={() => void run()}>
+              {t('s3d.ref.rerender')}
+            </Button>
           )}
           <Button
             icon={Download}
             disabled={!frame}
             title={frame ? undefined : t('s3d.ref.noFrame')}
-            onClick={() => frame && downloadBlob(frame.blob, `fractalforge_${settings.shape}_cpu_${frame.width}x${frame.height}.png`)}
+            onClick={() =>
+              frame && downloadBlob(frame.blob, `fractalforge_${settings.shape}_cpu_${frame.width}x${frame.height}.png`)
+            }
           >
             {t('s3d.ref.download')}
           </Button>
-          <Button variant="primary" onClick={onClose}>{t('common.close')}</Button>
+          <Button variant="primary" onClick={onClose}>
+            {t('common.close')}
+          </Button>
         </>
       }
     >
@@ -99,7 +113,10 @@ export default function ReferenceModal({ open, onClose, settings, paletteId, sto
           <figcaption className="mb-1 flex items-center gap-1.5 text-[11px] text-ff-dim">
             <MonitorPlay size={12} /> {t('s3d.ref.gpu')}
           </figcaption>
-          <div className="relative flex items-center justify-center border border-ff-line" style={{ aspectRatio: `${size.width} / ${size.height}`, background: settings.background }}>
+          <div
+            className="relative flex items-center justify-center border border-ff-line"
+            style={{ aspectRatio: `${size.width} / ${size.height}`, background: settings.background }}
+          >
             {gpuSnapshot && gpuUrl ? (
               <img src={gpuUrl} alt={t('s3d.ref.gpu')} className="h-full w-full object-contain" />
             ) : (
@@ -111,8 +128,18 @@ export default function ReferenceModal({ open, onClose, settings, paletteId, sto
           <figcaption className="mb-1 flex items-center gap-1.5 text-[11px] text-ff-dim">
             <Cpu size={12} /> {t('s3d.ref.cpu')}
           </figcaption>
-          <div className="relative flex items-center justify-center border border-ff-line" style={{ aspectRatio: `${size.width} / ${size.height}`, background: settings.background }}>
-            {frame ? <img src={frame.url} alt={t('s3d.ref.cpu')} className="h-full w-full object-contain" style={{ imageRendering: 'auto' }} /> : null}
+          <div
+            className="relative flex items-center justify-center border border-ff-line"
+            style={{ aspectRatio: `${size.width} / ${size.height}`, background: settings.background }}
+          >
+            {frame ? (
+              <img
+                src={frame.url}
+                alt={t('s3d.ref.cpu')}
+                className="h-full w-full object-contain"
+                style={{ imageRendering: 'auto' }}
+              />
+            ) : null}
             {busy ? (
               <div className="ff-pulse absolute inset-x-0 bottom-0 bg-ff-bg/80 px-2 py-1 text-center text-[11px] text-ff-dim">
                 {t('s3d.cpu.rendering', { w: size.width, h: size.height })}
@@ -125,11 +152,18 @@ export default function ReferenceModal({ open, onClose, settings, paletteId, sto
         <div>
           <KeyValue label={t('s3d.ref.pixels')} value={pixels.toLocaleString()} />
           <KeyValue label={t('s3d.ref.time')} value={frame ? `${Math.round(frame.ms)} ms` : '—'} />
-          <KeyValue label={t('s3d.ref.camera')} value={`${settings.yaw.toFixed(1)}° / ${settings.pitch.toFixed(1)}° / ${settings.distance.toFixed(2)} / ${settings.fov.toFixed(0)}°`} />
+          <KeyValue
+            label={t('s3d.ref.camera')}
+            value={`${settings.yaw.toFixed(1)}° / ${settings.pitch.toFixed(1)}° / ${settings.distance.toFixed(2)} / ${settings.fov.toFixed(0)}°`}
+          />
           <KeyValue label={t('s3d.ref.steps')} value={settings.maxSteps} />
         </div>
         <div className="space-y-2">
-          {error ? <Note tone="err">{t('s3d.cpu.error')}: {error}</Note> : null}
+          {error ? (
+            <Note tone="err">
+              {t('s3d.cpu.error')}: {error}
+            </Note>
+          ) : null}
           <Note>{t('s3d.ref.diff')}</Note>
         </div>
       </div>

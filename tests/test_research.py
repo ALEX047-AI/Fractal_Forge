@@ -1,4 +1,5 @@
 """Research Engine: box-counting on reference structures, reproducibility, images."""
+
 import io
 import math
 
@@ -6,20 +7,36 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from backend.research import (box_count_dimension, box_counting, count_boxes, measure_fractal, measure_image,
-                              resolution_study, run_validation, sensitivity, to_csv)
+from backend.research import (
+    box_count_dimension,
+    box_counting,
+    count_boxes,
+    measure_fractal,
+    measure_image,
+    resolution_study,
+    run_validation,
+    sensitivity,
+    to_csv,
+)
 from backend.research.boxcount import linear_fit
 from backend.research.experiments import otsu
 from backend.research.references import reference_mask
 
 # Tolerances on a 1024 px raster (documented in docs/RESEARCH.md)
-TOL_1024 = {"square": 0.01, "segment": 0.05, "circle": 0.03, "sierpinski": 0.08, "carpet": 0.02, "cantor": 0.07,
-            "koch": 0.06}
+TOL_1024 = {
+    "square": 0.01,
+    "segment": 0.05,
+    "circle": 0.03,
+    "sierpinski": 0.08,
+    "carpet": 0.02,
+    "cantor": 0.07,
+    "koch": 0.06,
+}
 
 
 def test_linear_fit_exact_line():
     x = np.array([0.0, 1, 2, 3, 4])
-    slope, intercept, r2, stderr, ci = linear_fit(x, 1.5 * x + 2)
+    slope, intercept, r2, stderr, _ci = linear_fit(x, 1.5 * x + 2)
     assert slope == pytest.approx(1.5) and intercept == pytest.approx(2) and r2 == pytest.approx(1)
     assert stderr == pytest.approx(0, abs=1e-12)
 
@@ -94,8 +111,15 @@ def test_measure_fractal_is_reproducible():
 
 
 def test_measure_reports_reference_for_sierpinski():
-    r = measure_fractal({"fractal": "sierpinski", "center_x": 0, "center_y": 0.2, "span": 2.2, "depth": 12}, 1024, 1024,
-                        "set", fit_min=2, fit_max=128, include_mask=False)
+    r = measure_fractal(
+        {"fractal": "sierpinski", "center_x": 0, "center_y": 0.2, "span": 2.2, "depth": 12},
+        1024,
+        1024,
+        "set",
+        fit_min=2,
+        fit_max=128,
+        include_mask=False,
+    )
     assert r["reference"]["value"] == pytest.approx(math.log(3) / math.log(2))
     assert abs(r["reference"]["deviation"]) < 0.1
 
@@ -149,3 +173,15 @@ def test_csv_output():
     assert lines[0].startswith("# D:")
     assert lines[1] == "box_size,count,x"
     assert lines[2].startswith("2,10,0.123456789")
+
+
+def test_results_record_the_estimator_version():
+    from backend import ENGINE_VERSION
+    from backend.research.boxcount import BOXCOUNT_VERSION
+
+    res = box_count_dimension(reference_mask("sierpinski", 256)).as_dict()
+    assert res["algorithm"] == {"name": "box-counting", "version": BOXCOUNT_VERSION, "engine": ENGINE_VERSION}
+    m = measure_fractal(
+        {"fractal": "sierpinski", "center_x": 0, "center_y": 0.2, "span": 2.2}, 256, 256, "set", include_mask=False
+    )
+    assert m["config"]["algorithm"]["version"] == BOXCOUNT_VERSION

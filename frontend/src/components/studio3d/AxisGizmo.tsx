@@ -20,7 +20,16 @@ export default function AxisGizmo({ camera }: { camera: CameraState }) {
         return (
           <g key={a.label} opacity={behind ? 0.45 : 1}>
             <line x1="0" y1="0" x2={x} y2={y} stroke={a.color} strokeWidth="1.3" />
-            <text x={x * 1.18} y={y * 1.18 + 3} textAnchor="middle" fill={a.color} fontSize="8" fontFamily="JetBrains Mono, monospace">{a.label}</text>
+            <text
+              x={x * 1.18}
+              y={y * 1.18 + 3}
+              textAnchor="middle"
+              fill={a.color}
+              fontSize="8"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {a.label}
+            </text>
           </g>
         );
       })}

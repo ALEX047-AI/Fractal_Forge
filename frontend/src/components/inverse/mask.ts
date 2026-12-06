@@ -6,7 +6,6 @@
  */
 
 export type LayerId = 'target' | 'roi' | 'protected';
-export const LAYERS: LayerId[] = ['target', 'roi', 'protected'];
 
 export interface Layers {
   size: number;
@@ -29,7 +28,7 @@ export function cloneLayers(l: Layers): Layers {
 
 export function countInside(m: Uint8Array): number {
   let n = 0;
-  for (let i = 0; i < m.length; i++) n += m[i] ? 1 : 0;
+  for (const v of m) n += v ? 1 : 0;
   return n;
 }
 
@@ -71,7 +70,16 @@ export function stampDisc(m: Uint8Array, size: number, cx: number, cy: number, r
 }
 
 /** Stamp discs along the segment (x0,y0)→(x1,y1) with spacing ≤ radius/2 so strokes have no gaps. */
-export function strokeLine(m: Uint8Array, size: number, x0: number, y0: number, x1: number, y1: number, radius: number, value: 0 | 1): number {
+export function strokeLine(
+  m: Uint8Array,
+  size: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  radius: number,
+  value: 0 | 1
+): number {
   const dist = Math.hypot(x1 - x0, y1 - y0);
   const stepLen = Math.max(0.35, radius / 2);
   const steps = Math.max(1, Math.ceil(dist / stepLen));
@@ -84,7 +92,15 @@ export function strokeLine(m: Uint8Array, size: number, x0: number, y0: number, 
 }
 
 /** Fill the axis-aligned rectangle spanned by two corner pixels (inclusive, clamped). */
-export function fillRect(m: Uint8Array, size: number, ax: number, ay: number, bx: number, by: number, value: 0 | 1): number {
+export function fillRect(
+  m: Uint8Array,
+  size: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  value: 0 | 1
+): number {
   const x0 = Math.max(0, Math.min(ax, bx) | 0);
   const x1 = Math.min(size - 1, Math.max(ax, bx) | 0);
   const y0 = Math.max(0, Math.min(ay, by) | 0);
@@ -145,7 +161,12 @@ export function resample(m: Uint8Array, from: number, to: number): Uint8Array {
 }
 
 export function resampleLayers(l: Layers, to: number): Layers {
-  return { size: to, target: resample(l.target, l.size, to), roi: resample(l.roi, l.size, to), protected: resample(l.protected, l.size, to) };
+  return {
+    size: to,
+    target: resample(l.target, l.size, to),
+    roi: resample(l.roi, l.size, to),
+    protected: resample(l.protected, l.size, to)
+  };
 }
 
 // ------------------------------------------------------------------ encode / decode (RGBA)
@@ -216,7 +237,7 @@ export function compositeRgba(l: Layers, o: CompositeOptions): Uint8ClampedArray
       b = (rgb[2] * alpha + b * a * (1 - alpha)) / na;
       a = na;
     };
-    if (o.showSource && o.source && o.source[i]) blend(SOURCE_RGB, 0.35);
+    if (o.showSource && o.source?.[i]) blend(SOURCE_RGB, 0.35);
     if (l.target[i]) blend(TARGET_RGB, op);
     if (l.roi[i]) blend(ROI_RGB, 0.28);
     if (l.protected[i]) blend(PROT_RGB, 0.4);
@@ -279,6 +300,12 @@ export class UndoStack {
 // ------------------------------------------------------------------ pointer mapping
 
 /** Map a pointer position inside a displayed element (CSS px) to mask pixel coordinates (float). */
-export function pointerToMask(px: number, py: number, displayW: number, displayH: number, size: number): { x: number; y: number } {
+export function pointerToMask(
+  px: number,
+  py: number,
+  displayW: number,
+  displayH: number,
+  size: number
+): { x: number; y: number } {
   return { x: (px / Math.max(1, displayW)) * size, y: (py / Math.max(1, displayH)) * size };
 }

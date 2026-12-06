@@ -14,6 +14,7 @@ the study keeps all processing parameters, so recomputation from either the
 sources or the masks reproduces the stored numbers exactly
 (:func:`recompute`).
 """
+
 from __future__ import annotations
 
 import base64
@@ -28,15 +29,16 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 from PIL import Image
 
 from .. import ENGINE_VERSION
 from ..config import data_dir
-from .batch import (FORMAT_EXT, BatchParams, aggregate, analyse_image, mask_sha256, measure_mask, pooled_curve,
-                    welch_p)
+from ..errors import FFError
+from .batch import FORMAT_EXT, BatchParams, aggregate, analyse_image, mask_sha256, measure_mask, pooled_curve, welch_p
+from .boxcount import algorithm_info
 
 SCHEMA = "fractalforge.research-study.v1"
 BATCH_ID_RE = re.compile(r"^rb-[0-9a-f]{12}$")
@@ -47,8 +49,8 @@ MAX_STUDIES = 500
 _LOCK = threading.Lock()
 
 
-class StudyError(ValueError):
-    pass
+class StudyError(FFError):
+    """Invalid study request (HTTP 422); ``code`` is a key of backend/messages/science.py."""
 
 
 def _root(sub: str) -> Path:
@@ -59,13 +61,13 @@ def _root(sub: str) -> Path:
 
 def _batch_dir(bid: str) -> Path:
     if not BATCH_ID_RE.match(bid or ""):
-        raise StudyError("Некорректный идентификатор пакета")
+        raise StudyError("res_batch_id")
     return _root("staging") / bid
 
 
 def _study_dir(sid: str) -> Path:
     if not STUDY_ID_RE.match(sid or ""):
-        raise StudyError("Некорректный идентификатор исследования")
+        raise StudyError("res_study_id")
     return _root("studies") / sid
 
 
@@ -74,10 +76,9 @@ def _write_json(path: Path, data: Any) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, path)
+        Path(tmp).replace(path)
     finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+        Path(tmp).unlink(missing_ok=True)
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -86,7 +87,7 @@ def _read_json(path: Path) -> dict[str, Any]:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise StudyError("Файл исследования повреждён") from exc
+        raise StudyError("res_study_corrupt") from exc
 
 
 def save_mask(path: Path, mask: np.ndarray) -> None:
@@ -99,6 +100,7 @@ def load_mask(path: Path) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ staging (batch jobs)
+
 
 class Staging:
     """Writes the inputs and masks of one batch job into its own staging directory."""
@@ -123,12 +125,15 @@ class Staging:
         return result
 
 
-def cleanup_staging(now: Optional[float] = None) -> int:
+def cleanup_staging(now: float | None = None) -> int:
     """Remove staging directories older than a day and keep at most ``STAGING_KEEP``."""
     now = now or time.time()
     root = _root("staging")
-    dirs = sorted((d for d in root.iterdir() if d.is_dir() and BATCH_ID_RE.match(d.name)),
-                  key=lambda d: d.stat().st_mtime, reverse=True)
+    dirs = sorted(
+        (d for d in root.iterdir() if d.is_dir() and BATCH_ID_RE.match(d.name)),
+        key=lambda d: d.stat().st_mtime,
+        reverse=True,
+    )
     removed = 0
     for i, d in enumerate(dirs):
         if i >= STAGING_KEEP or now - d.stat().st_mtime > STAGING_MAX_AGE_S:
@@ -138,6 +143,7 @@ def cleanup_staging(now: Optional[float] = None) -> int:
 
 
 # ------------------------------------------------------------------ studies
+
 
 def _clean_text(s: Any, n: int) -> str:
     return "".join(ch for ch in str(s or "") if ch.isprintable() or ch in "\n\t")[:n].strip()
@@ -149,10 +155,10 @@ def save_study(batch_id: str, name: str, notes: str = "") -> dict[str, Any]:
     name = _clean_text(name, 120) or "Исследование"
     ok_rows = [r for r in batch["rows"] if r.get("error") is None]
     if not ok_rows:
-        raise StudyError("В пакете нет успешно обработанных изображений")
+        raise StudyError("res_study_no_rows")
     with _LOCK:
         if sum(1 for _ in _root("studies").iterdir()) >= MAX_STUDIES:
-            raise StudyError(f"Достигнут лимит в {MAX_STUDIES} исследований")
+            raise StudyError("res_study_limit", max=MAX_STUDIES)
         sid = "rs-" + uuid.uuid4().hex[:12]
         dst = _study_dir(sid)
         tmp = _root("studies") / f".tmp-{sid}"
@@ -162,17 +168,27 @@ def save_study(batch_id: str, name: str, notes: str = "") -> dict[str, Any]:
                 for key in ("source", "mask"):
                     fname = r["files"][key]
                     if not re.match(r"^(src|mask)-\d{3}\.(png|jpg|bmp|tif)$", fname):
-                        raise StudyError("Некорректное имя файла в пакете")
+                        raise StudyError("res_study_bad_file")
                     shutil.copyfile(src / fname, tmp / fname)
             now = time.time()
             study = {
-                "schema": SCHEMA, "id": sid, "name": name, "notes": _clean_text(notes, 20000),
-                "created": now, "modified": now, "engine": ENGINE_VERSION, "batch_id": batch_id,
-                "params": batch["params"], "rows": batch["rows"],
-                "aggregate": aggregate([r["dimension"] for r in ok_rows]), "failed": batch.get("failed", 0),
+                "schema": SCHEMA,
+                "id": sid,
+                "name": name,
+                "notes": _clean_text(notes, 20000),
+                "created": now,
+                "modified": now,
+                "engine": ENGINE_VERSION,
+                "batch_id": batch_id,
+                # the estimator that produced the stored numbers (the batch was computed by it)
+                "algorithm": batch.get("algorithm"),
+                "params": batch["params"],
+                "rows": batch["rows"],
+                "aggregate": aggregate([r["dimension"] for r in ok_rows]),
+                "failed": batch.get("failed", 0),
             }
             _write_json(tmp / "study.json", study)
-            os.replace(tmp, dst)
+            tmp.replace(dst)
         finally:
             if tmp.exists():
                 shutil.rmtree(tmp, ignore_errors=True)
@@ -183,7 +199,7 @@ def load_study(sid: str) -> dict[str, Any]:
     d = _study_dir(sid)
     study = _read_json(d / "study.json")
     if study.get("schema") != SCHEMA:
-        raise StudyError(f"Неподдерживаемый формат исследования: {study.get('schema')!r}")
+        raise StudyError("res_study_schema", schema=repr(study.get("schema")))
     return study
 
 
@@ -195,9 +211,21 @@ def list_studies() -> list[dict[str, Any]]:
         try:
             s = load_study(d.name)
             ag = s.get("aggregate") or {}
-            out.append({"id": s["id"], "name": s["name"], "created": s["created"], "modified": s.get("modified"),
-                        "images": len([r for r in s["rows"] if r.get("error") is None]), "mean": ag.get("mean"),
-                        "std": ag.get("std"), "params": s["params"], "ok": True})
+            out.append(
+                {
+                    "id": s["id"],
+                    "name": s["name"],
+                    "created": s["created"],
+                    "modified": s.get("modified"),
+                    "images": len([r for r in s["rows"] if r.get("error") is None]),
+                    "mean": ag.get("mean"),
+                    "std": ag.get("std"),
+                    "params": s["params"],
+                    "engine": s.get("engine"),
+                    "algorithm": s.get("algorithm"),
+                    "ok": True,
+                }
+            )
         except (StudyError, FileNotFoundError, KeyError):
             out.append({"id": d.name, "name": d.name, "created": None, "ok": False, "error": "Файл повреждён"})
     return sorted(out, key=lambda x: -(x.get("created") or 0))
@@ -213,7 +241,7 @@ def delete_study(sid: str) -> None:
 def study_file(sid: str, index: int, kind: str) -> tuple[Path, str]:
     """Path and media type of a stored source image or mask (by row index, never by name)."""
     if kind not in ("source", "mask"):
-        raise StudyError("Тип файла: source или mask")
+        raise StudyError("res_study_file_kind")
     study = load_study(sid)
     row = next((r for r in study["rows"] if r.get("index") == index and r.get("files")), None)
     if row is None:
@@ -239,22 +267,58 @@ def recompute(sid: str, max_bytes: int, max_pixels: int) -> dict[str, Any]:
         res_src, mask_src = analyse_image(raw, params, max_bytes, max_pixels)
         mask_file = load_mask(d / r["files"]["mask"])
         res_mask = measure_mask(mask_file, params)
-        rows.append({
-            "index": r["index"], "label": r["label"], "stored": r["dimension"],
-            "from_source": res_src["dimension"], "from_mask": res_mask["dimension"],
-            "mask_identical": mask_sha256(mask_src) == r["mask_sha256"] == mask_sha256(mask_file),
-            "rows_identical": res_src["rows"] == r["rows"] == res_mask["rows"],
-            "identical": res_src["dimension"] == r["dimension"] == res_mask["dimension"],
-        })
-    return {"id": sid, "engine": ENGINE_VERSION, "stored_engine": study.get("engine"), "rows": rows,
-            "identical": all(x["identical"] and x["mask_identical"] and x["rows_identical"] for x in rows)}
+        rows.append(
+            {
+                "index": r["index"],
+                "label": r["label"],
+                "stored": r["dimension"],
+                "from_source": res_src["dimension"],
+                "from_mask": res_mask["dimension"],
+                "mask_identical": mask_sha256(mask_src) == r["mask_sha256"] == mask_sha256(mask_file),
+                "rows_identical": res_src["rows"] == r["rows"] == res_mask["rows"],
+                "identical": res_src["dimension"] == r["dimension"] == res_mask["dimension"],
+            }
+        )
+    current = algorithm_info()
+    stored = study.get("algorithm")
+    return {
+        "id": sid,
+        "engine": ENGINE_VERSION,
+        "stored_engine": study.get("engine"),
+        "rows": rows,
+        "algorithm": current,
+        "stored_algorithm": stored,
+        # None for studies saved before the estimator was versioned
+        "same_algorithm": None
+        if not stored
+        else (stored.get("name"), stored.get("version")) == (current["name"], current["version"]),
+        "identical": all(x["identical"] and x["mask_identical"] and x["rows_identical"] for x in rows),
+    }
 
 
 # ------------------------------------------------------------------ export
 
-CSV_COLUMNS = ["index", "label", "format", "width", "height", "threshold_used", "dimension", "ci_low", "ci_high",
-               "r_squared", "stderr", "scales_used", "fit_min", "fit_max", "fill_fraction", "isolated_fraction",
-               "sha256", "error", "warnings"]
+CSV_COLUMNS = [
+    "index",
+    "label",
+    "format",
+    "width",
+    "height",
+    "threshold_used",
+    "dimension",
+    "ci_low",
+    "ci_high",
+    "r_squared",
+    "stderr",
+    "scales_used",
+    "fit_min",
+    "fit_max",
+    "fill_fraction",
+    "isolated_fraction",
+    "sha256",
+    "error",
+    "warnings",
+]
 
 
 def rows_csv(rows: list[dict[str, Any]], meta: dict[str, Any]) -> str:
@@ -271,21 +335,40 @@ def rows_csv(rows: list[dict[str, Any]], meta: dict[str, Any]) -> str:
         img = r.get("image") or {}
         ci = r.get("ci95") or [None, None]
         fr = r.get("fit_range") or [None, None]
-        w.writerow({
-            "index": r.get("index"), "label": r.get("label"), "format": img.get("format"), "width": img.get("width"),
-            "height": img.get("height"), "threshold_used": num(r.get("threshold_used")),
-            "dimension": num(r.get("dimension")), "ci_low": num(ci[0]), "ci_high": num(ci[1]),
-            "r_squared": num(r.get("r_squared")), "stderr": num(r.get("stderr")), "scales_used": r.get("scales_used"),
-            "fit_min": fr[0], "fit_max": fr[1], "fill_fraction": num(r.get("fill_fraction")),
-            "isolated_fraction": num(r.get("isolated_fraction")), "sha256": img.get("sha256"),
-            "error": r.get("error") or "", "warnings": " | ".join(r.get("warnings") or []),
-        })
+        w.writerow(
+            {
+                "index": r.get("index"),
+                "label": r.get("label"),
+                "format": img.get("format"),
+                "width": img.get("width"),
+                "height": img.get("height"),
+                "threshold_used": num(r.get("threshold_used")),
+                "dimension": num(r.get("dimension")),
+                "ci_low": num(ci[0]),
+                "ci_high": num(ci[1]),
+                "r_squared": num(r.get("r_squared")),
+                "stderr": num(r.get("stderr")),
+                "scales_used": r.get("scales_used"),
+                "fit_min": fr[0],
+                "fit_max": fr[1],
+                "fill_fraction": num(r.get("fill_fraction")),
+                "isolated_fraction": num(r.get("isolated_fraction")),
+                "sha256": img.get("sha256"),
+                "error": r.get("error") or "",
+                "warnings": " | ".join(r.get("warnings") or []),
+            }
+        )
     return out.getvalue()
 
 
 def batch_meta(result: dict[str, Any]) -> dict[str, Any]:
-    return {"kind": "batch", "params": result.get("params"), "aggregate": result.get("aggregate"),
-            "engine": result.get("engine")}
+    return {
+        "kind": "batch",
+        "params": result.get("params"),
+        "aggregate": result.get("aggregate"),
+        "engine": result.get("engine"),
+        "algorithm": result.get("algorithm"),
+    }
 
 
 def export_study_json(sid: str, include_images: bool = False) -> dict[str, Any]:
@@ -293,8 +376,8 @@ def export_study_json(sid: str, include_images: bool = False) -> dict[str, Any]:
     if include_images:
         d = _study_dir(sid)
         rows = []
-        for r in study["rows"]:
-            r = dict(r)
+        for stored in study["rows"]:
+            r = dict(stored)
             if r.get("files"):
                 r["source_base64"] = base64.b64encode((d / r["files"]["source"]).read_bytes()).decode()
                 r["mask_png_base64"] = base64.b64encode((d / r["files"]["mask"]).read_bytes()).decode()
@@ -305,15 +388,25 @@ def export_study_json(sid: str, include_images: bool = False) -> dict[str, Any]:
 
 def export_study_csv(sid: str) -> str:
     s = load_study(sid)
-    return rows_csv(s["rows"], {"study": s["name"], "id": s["id"], "params": s["params"],
-                                "aggregate": s["aggregate"], "engine": s.get("engine")})
+    return rows_csv(
+        s["rows"],
+        {
+            "study": s["name"],
+            "id": s["id"],
+            "params": s["params"],
+            "aggregate": s["aggregate"],
+            "engine": s.get("engine"),
+            "algorithm": s.get("algorithm"),
+        },
+    )
 
 
 # ------------------------------------------------------------------ comparison
 
+
 def compare_studies(ids: list[str]) -> dict[str, Any]:
     if not (2 <= len(ids) <= 8) or len(set(ids)) != len(ids):
-        raise StudyError("Для сравнения выберите от 2 до 8 разных исследований")
+        raise StudyError("res_study_compare_count")
     studies = [load_study(i) for i in ids]
     first_dims = [r["dimension"] for r in studies[0]["rows"] if r.get("error") is None]
     out = []
@@ -321,17 +414,46 @@ def compare_studies(ids: list[str]) -> dict[str, Any]:
         ok = [r for r in s["rows"] if r.get("error") is None]
         dims = [r["dimension"] for r in ok]
         ag = s["aggregate"] or {}
-        out.append({
-            "id": s["id"], "name": s["name"], "created": s["created"], "params": s["params"], "aggregate": ag,
-            "mean_ci_width": float(np.mean([r["ci95"][1] - r["ci95"][0] for r in ok])) if ok else None,
-            "mean_r_squared": float(np.mean([r["r_squared"] for r in ok])) if ok else None,
-            "warnings": sorted({w for r in ok for w in r.get("warnings", [])}),
-            "delta_vs_first": (ag.get("mean") - float(np.mean(first_dims))) if first_dims and ag.get("mean") is not None else None,
-            "welch_p_vs_first": welch_p(dims, first_dims) if s is not studies[0] else None,
-            "images": [{"index": r["index"], "label": r["label"], "dimension": r["dimension"], "ci95": r["ci95"],
-                        "r_squared": r["r_squared"], "intercept": r["intercept"], "rows": r["rows"]} for r in ok],
-            "pooled": pooled_curve([r["rows"] for r in ok]),
-        })
-    same = all(json.dumps(s["params"], sort_keys=True) == json.dumps(studies[0]["params"], sort_keys=True) for s in studies)
-    return {"kind": "study-compare", "studies": out, "same_params": same,
-            "note": "Сравниваются оценки; различие средних с p < 0.05 по Уэлчу не доказывает различия истинных размерностей"}
+        out.append(
+            {
+                "id": s["id"],
+                "name": s["name"],
+                "created": s["created"],
+                "params": s["params"],
+                "aggregate": ag,
+                "engine": s.get("engine"),
+                "algorithm": s.get("algorithm"),
+                "mean_ci_width": float(np.mean([r["ci95"][1] - r["ci95"][0] for r in ok])) if ok else None,
+                "mean_r_squared": float(np.mean([r["r_squared"] for r in ok])) if ok else None,
+                "warnings": sorted({w for r in ok for w in r.get("warnings", [])}),
+                "delta_vs_first": (ag.get("mean") - float(np.mean(first_dims)))
+                if first_dims and ag.get("mean") is not None
+                else None,
+                "welch_p_vs_first": welch_p(dims, first_dims) if s is not studies[0] else None,
+                "images": [
+                    {
+                        "index": r["index"],
+                        "label": r["label"],
+                        "dimension": r["dimension"],
+                        "ci95": r["ci95"],
+                        "r_squared": r["r_squared"],
+                        "intercept": r["intercept"],
+                        "rows": r["rows"],
+                    }
+                    for r in ok
+                ],
+                "pooled": pooled_curve([r["rows"] for r in ok]),
+            }
+        )
+    same = all(
+        json.dumps(s["params"], sort_keys=True) == json.dumps(studies[0]["params"], sort_keys=True) for s in studies
+    )
+    algos = {json.dumps(s.get("algorithm"), sort_keys=True) for s in studies}
+    return {
+        "kind": "study-compare",
+        "studies": out,
+        "same_params": same,
+        "same_algorithm": len(algos) == 1,
+        "note": "Сравниваются оценки; различие средних с p < 0.05 по Уэлчу "
+        "не доказывает различия истинных размерностей",
+    }

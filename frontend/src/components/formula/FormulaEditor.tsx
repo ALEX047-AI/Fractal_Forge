@@ -7,10 +7,17 @@ import React from 'react';
 import { CircleAlert, CircleCheck, Loader2, LocateFixed, Plus, Wand2 } from 'lucide-react';
 import type { FormulaAnalysis } from '../../api/types';
 import { useFF } from '../../lib/store';
-import { Button, cn, inputBase } from '../ui';
+import { Button, inputBase } from '../ui';
+import { cn } from '../../lib/cn';
 import {
-  PARAM_NAME, implicitMultiplicationFix, replaceIdentifierAt, serverMessage, sourceIndex, suggestNames, tokenize, unknownFunction,
-  unknownVariable, type TokenKind
+  PARAM_NAME,
+  implicitMultiplicationFix,
+  replaceIdentifierAt,
+  sourceIndex,
+  suggestNames,
+  tokenize,
+  unknownName,
+  type TokenKind
 } from './formulaText';
 
 export const MAX_FORMULA_LENGTH = 300;
@@ -39,23 +46,37 @@ interface Props {
   canAddParam: (name: string) => boolean;
 }
 
-export default function FormulaEditor({ value, onChange, analysis, checking, requestError, vocab, textareaRef, onAddParam, canAddParam }: Props) {
+export default function FormulaEditor({
+  value,
+  onChange,
+  analysis,
+  checking,
+  requestError,
+  vocab,
+  textareaRef,
+  onAddParam,
+  canAddParam
+}: Props) {
   const { t } = useFF();
   const error = analysis && !analysis.ok ? analysis.error || '' : null;
   const errIndex = error !== null ? sourceIndex(value, analysis?.position) : null;
-  const unknown = unknownVariable(error);
-  const unknownFn = unknownFunction(error);
+  const unknown = unknownName(analysis, value, 'formula_unknown_variable');
+  const unknownFn = unknownName(analysis, value, 'formula_unknown_function');
   // "did you mean" candidates: functions for an unknown call, names usable as values otherwise
-  const suggestions = errIndex === null
-    ? []
-    : unknownFn
-      ? suggestNames(unknownFn, vocab.functions)
-      : unknown
-        ? suggestNames(unknown, [...vocab.variables, ...vocab.constants, ...vocab.params])
-        : [];
+  const suggestions =
+    errIndex === null
+      ? []
+      : unknownFn
+        ? suggestNames(unknownFn, vocab.functions)
+        : unknown
+          ? suggestNames(unknown, [...vocab.variables, ...vocab.constants, ...vocab.params])
+          : [];
   const badName = unknownFn ?? unknown;
   const fixes = suggestions
-    .map((s) => ({ name: s, text: errIndex !== null && badName ? replaceIdentifierAt(value, errIndex, badName, s) : null }))
+    .map((s) => ({
+      name: s,
+      text: errIndex !== null && badName ? replaceIdentifierAt(value, errIndex, badName, s) : null
+    }))
     .filter((f): f is { name: string; text: string } => f.text !== null);
   const multFix = error !== null && !badName ? implicitMultiplicationFix(value, errIndex) : null;
   const tokens = tokenize(value, vocab.functions, vocab.constants, vocab.variables, vocab.params);
@@ -105,14 +126,26 @@ export default function FormulaEditor({ value, onChange, analysis, checking, req
         aria-label={t('flab.editorAria')}
         aria-invalid={error !== null}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(inputBase, 'min-h-[64px] resize-y font-mono text-[13px] leading-5', error !== null && 'border-ff-err/60')}
+        className={cn(
+          inputBase,
+          'min-h-[64px] resize-y font-mono text-[13px] leading-5',
+          error !== null && 'border-ff-err/60'
+        )}
       />
 
       {/* token view with error marker */}
       <div className="ff-scroll overflow-x-auto border border-ff-line bg-ff-bg/70 px-2 py-1">
         <pre className="font-mono text-[12px] leading-5" aria-label={t('flab.highlighted')}>
           {pieces.map((p, i) => (
-            <span key={i} className={cn(p.cls, p.err && 'rounded-[2px] bg-ff-err/35 text-ff-ink underline decoration-ff-err decoration-wavy')}>{p.text}</span>
+            <span
+              key={i}
+              className={cn(
+                p.cls,
+                p.err && 'rounded-[2px] bg-ff-err/35 text-ff-ink underline decoration-ff-err decoration-wavy'
+              )}
+            >
+              {p.text}
+            </span>
           ))}
           {errAtEnd ? <span className="rounded-[2px] bg-ff-err/35"> </span> : null}
           {value.length === 0 && !errAtEnd ? <span className="text-ff-mute"> </span> : null}
@@ -131,27 +164,43 @@ export default function FormulaEditor({ value, onChange, analysis, checking, req
           <Loader2 size={12} className="animate-spin" /> {t('flab.status.checking')}
         </div>
       ) : requestError ? (
-        <div role="alert" className="flex items-start gap-1.5 border border-ff-err/40 bg-ff-err/10 px-2 py-1.5 text-[11px] text-ff-err">
+        <div
+          role="alert"
+          className="flex items-start gap-1.5 border border-ff-err/40 bg-ff-err/10 px-2 py-1.5 text-[11px] text-ff-err"
+        >
           <CircleAlert size={12} className="mt-[2px] shrink-0" /> {t('flab.requestFailed', { msg: requestError })}
         </div>
       ) : error !== null ? (
-        <div role="alert" className="space-y-1.5 border border-ff-err/40 bg-ff-err/10 px-2 py-1.5 text-[11px] text-ff-err">
+        <div
+          role="alert"
+          className="space-y-1.5 border border-ff-err/40 bg-ff-err/10 px-2 py-1.5 text-[11px] text-ff-err"
+        >
           <div className="flex items-start gap-1.5">
             <CircleAlert size={12} className="mt-[2px] shrink-0" />
             <span className="min-w-0 flex-1">
-              {serverMessage(error, t)}
-              {errIndex !== null ? <span className="ml-1 font-mono text-[10px] opacity-80">({t('flab.errorAt', { n: errIndex + 1 })})</span> : null}
+              {error}
+              {errIndex !== null ? (
+                <span className="ml-1 font-mono text-[10px] opacity-80">
+                  ({t('flab.errorAt', { n: errIndex + 1 })})
+                </span>
+              ) : null}
             </span>
           </div>
           <div className="flex flex-wrap gap-1">
             {errIndex !== null ? (
-              <Button size="xs" variant="ghost" icon={LocateFixed} onClick={gotoError}>{t('flab.gotoError')}</Button>
+              <Button size="xs" variant="ghost" icon={LocateFixed} onClick={gotoError}>
+                {t('flab.gotoError')}
+              </Button>
             ) : null}
             {unknown && onAddParam && PARAM_NAME.test(unknown) && canAddParam(unknown) ? (
-              <Button size="xs" variant="ghost" icon={Plus} onClick={() => onAddParam(unknown)}>{t('flab.addParamFromError', { name: unknown })}</Button>
+              <Button size="xs" variant="ghost" icon={Plus} onClick={() => onAddParam(unknown)}>
+                {t('flab.addParamFromError', { name: unknown })}
+              </Button>
             ) : null}
             {multFix !== null ? (
-              <Button size="xs" variant="ghost" icon={Wand2} title={multFix} onClick={() => onChange(multFix)}>{t('flab.fixImplicitMul')}</Button>
+              <Button size="xs" variant="ghost" icon={Wand2} title={multFix} onClick={() => onChange(multFix)}>
+                {t('flab.fixImplicitMul')}
+              </Button>
             ) : null}
           </div>
           {fixes.length ? (

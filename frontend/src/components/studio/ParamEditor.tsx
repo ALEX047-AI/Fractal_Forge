@@ -4,7 +4,12 @@ import type { FractalParams, ParamSpec } from '../../api/types';
 import { useFF } from '../../lib/store';
 import { Field, NumberInput, Slider, TextInput, Toggle } from '../ui';
 
-export default function ParamEditor({ spec, params, onChange, onCommit }: {
+export default function ParamEditor({
+  spec,
+  params,
+  onChange,
+  onCommit
+}: {
   spec: ParamSpec;
   params: FractalParams;
   onChange: (patch: Partial<FractalParams>, record: boolean) => void;
@@ -20,22 +25,27 @@ export default function ParamEditor({ spec, params, onChange, onCommit }: {
     return (
       <div className="flex items-center justify-between py-0.5">
         <span className="text-[10.5px] uppercase tracking-[0.05em] text-ff-mute">{name}</span>
-        <Toggle checked={Boolean(value)} label={name} onChange={(v) => onChange({ [key]: v } as Partial<FractalParams>, true)} />
+        <Toggle checked={Boolean(value)} label={name} onChange={(v) => onChange({ [key]: v }, true)} />
       </div>
     );
   }
   if (spec.type === 'string') {
     const re = spec.pattern ? new RegExp(spec.pattern) : null;
-    const text = draft ?? String(value ?? '');
+    const text = draft ?? (typeof value === 'string' ? value : '');
     const ok = !re || re.test(text);
     return (
       <Field label={name} hint={ok ? undefined : '✕'}>
-        <TextInput mono value={text} aria-invalid={!ok} className={ok ? '' : 'border-ff-err/70 text-ff-err'}
+        <TextInput
+          mono
+          value={text}
+          aria-invalid={!ok}
+          className={ok ? '' : 'border-ff-err/70 text-ff-err'}
           onChange={(e) => {
             setDraft(e.target.value);
-            if (!re || re.test(e.target.value)) onChange({ [key]: e.target.value.toUpperCase() } as Partial<FractalParams>, true);
+            if (!re || re.test(e.target.value)) onChange({ [key]: e.target.value.toUpperCase() }, true);
           }}
-          onBlur={() => setDraft(null)} />
+          onBlur={() => setDraft(null)}
+        />
       </Field>
     );
   }
@@ -50,11 +60,25 @@ export default function ParamEditor({ spec, params, onChange, onCommit }: {
     <Field label={name} hint={integer ? String(num) : num.toPrecision(6)}>
       <div className="space-y-1">
         {showSlider ? (
-          <Slider label={name} value={Math.min(num, sliderHi)} min={lo} max={sliderHi} step={spec.step ?? (integer ? 1 : 0.001)}
-            onChange={(v) => onChange({ [key]: integer ? Math.round(v) : v } as Partial<FractalParams>, false)} onCommit={onCommit} />
+          <Slider
+            label={name}
+            value={Math.min(num, sliderHi)}
+            min={lo}
+            max={sliderHi}
+            step={spec.step ?? (integer ? 1 : 0.001)}
+            onChange={(v) => onChange({ [key]: integer ? Math.round(v) : v }, false)}
+            onCommit={onCommit}
+          />
         ) : null}
-        <NumberInput ariaLabel={name} value={num} min={lo} max={hi} integer={integer} step={spec.step ?? (integer ? 1 : 0.01)}
-          onChange={(v) => onChange({ [key]: v } as Partial<FractalParams>, true)} />
+        <NumberInput
+          ariaLabel={name}
+          value={num}
+          min={lo}
+          max={hi}
+          integer={integer}
+          step={spec.step ?? (integer ? 1 : 0.01)}
+          onChange={(v) => onChange({ [key]: v }, true)}
+        />
       </div>
     </Field>
   );

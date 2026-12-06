@@ -1,11 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { errorText } from '../api/client';
 import { useNavigate } from 'react-router-dom';
 import { Bookmark as BookmarkIcon, Compass, Images, Save, Search, Star, X } from 'lucide-react';
 import type { ColorParams, FractalId, FractalParams } from '../api/types';
 import GalleryCard from '../components/gallery/GalleryCard';
 import {
-  GALLERY_FILTERS, categoryOf, filterItems, isFamily, presetSourceTag, presetToItem, resolveColor, resolveParams,
-  type GalleryFilter, type GalleryItem
+  GALLERY_FILTERS,
+  categoryOf,
+  filterItems,
+  hasFamilyParams,
+  presetSourceTag,
+  presetToItem,
+  resolveColor,
+  resolveParams,
+  type GalleryFilter,
+  type GalleryItem
 } from '../components/gallery/logic';
 import { PRESETS } from '../components/gallery/presets';
 import { Button, Chip, EmptyState, Note, SectionTitle, Tabs, TextInput } from '../components/ui';
@@ -15,8 +24,23 @@ export default function Gallery() {
   const navigate = useNavigate();
   const ff = useFF();
   const {
-    t, label, spec, params, project, savedFractals, saveFractal, updateSavedFractal, deleteSavedFractal, bookmarks,
-    removeBookmark, renameBookmark, discoveries, deleteDiscovery, loadState, askConfirm, notify, catalog
+    t,
+    label,
+    spec,
+    params,
+    project,
+    savedFractals,
+    saveFractal,
+    updateSavedFractal,
+    deleteSavedFractal,
+    bookmarks,
+    removeBookmark,
+    renameBookmark,
+    discoveries,
+    deleteDiscovery,
+    loadState,
+    askConfirm,
+    notify
   } = ff;
   const [filter, setFilter] = useState<GalleryFilter>('all');
   const [query, setQuery] = useState('');
@@ -32,49 +56,75 @@ export default function Gallery() {
 
   const items = useMemo<GalleryItem[]>(() => {
     const presets = PRESETS.map((p) => presetToItem(p, Boolean(presetFav.get(p.id)?.favorite)));
-    const saved: GalleryItem[] = savedFractals
-      .filter((s) => s && s.params && isFamily(s.params.fractal))
-      .map((s) => ({
-        key: `saved-${s.id}`, source: 'saved', name: [s.name, s.name], family: s.params.fractal, category: categoryOf(s.params.fractal),
-        params: s.params, color: s.color, favorite: Boolean(s.favorite), ts: s.ts || 0, refId: s.id
-      }));
-    const marks: GalleryItem[] = bookmarks
-      .filter((b) => b.params && isFamily(b.params.fractal))
-      .map((b) => ({
-        key: `bm-${b.id}`, source: 'bookmark', name: [b.name, b.name], family: b.params.fractal, category: categoryOf(b.params.fractal),
-        params: b.params, color: b.color, favorite: false, ts: b.ts, refId: b.id
-      }));
-    const disc: GalleryItem[] = discoveries
-      .filter((d) => d.params && isFamily(d.params.fractal))
-      .map((d) => ({
-        key: `disc-${d.id}`, source: 'discovery', name: [d.name, d.name], family: d.params.fractal as FractalId,
-        category: categoryOf(d.params.fractal), params: d.params, favorite: false, thumbnail: d.thumbnail, ts: d.ts, refId: d.id
-      }));
+    const saved: GalleryItem[] = savedFractals.filter(hasFamilyParams).map((s) => ({
+      key: `saved-${s.id}`,
+      source: 'saved',
+      name: [s.name, s.name],
+      family: s.params.fractal,
+      category: categoryOf(s.params.fractal),
+      params: s.params,
+      color: s.color,
+      favorite: Boolean(s.favorite),
+      ts: s.ts || 0,
+      refId: s.id
+    }));
+    const marks: GalleryItem[] = bookmarks.filter(hasFamilyParams).map((b) => ({
+      key: `bm-${b.id}`,
+      source: 'bookmark',
+      name: [b.name, b.name],
+      family: b.params.fractal,
+      category: categoryOf(b.params.fractal),
+      params: b.params,
+      color: b.color,
+      favorite: false,
+      ts: b.ts,
+      refId: b.id
+    }));
+    const disc: GalleryItem[] = discoveries.filter(hasFamilyParams).map((d) => ({
+      key: `disc-${d.id}`,
+      source: 'discovery',
+      name: [d.name, d.name],
+      family: d.params.fractal as FractalId,
+      category: categoryOf(d.params.fractal),
+      params: d.params,
+      favorite: false,
+      thumbnail: d.thumbnail,
+      ts: d.ts,
+      refId: d.id
+    }));
     return [...presets, ...saved, ...marks, ...disc];
   }, [presetFav, savedFractals, bookmarks, discoveries]);
 
-  const familyNames = (fid: FractalId) => {
-    const s = spec(fid);
-    return s ? [s.name[0], s.name[1]] : [];
-  };
   // preset-linked library records are shown on their preset card; they are listed separately only under "favourites"
-  const linked = useMemo(() => new Set(savedFractals.filter((s) => s.source?.startsWith('preset:')).map((s) => s.id)), [savedFractals]);
-  const select = (f: GalleryFilter, q: string) => {
-    const list = filterItems(items, f, q, familyNames);
-    if (f === 'favorites') return list.filter((it) => it.source !== 'preset');
-    return list.filter((it) => !(it.source === 'saved' && linked.has(it.refId)));
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const visible = useMemo(() => select(filter, query), [items, filter, query, linked, catalog]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const counts = useMemo(() => Object.fromEntries(GALLERY_FILTERS.map((f) => [f, select(f, '').length])), [items, linked]);
+  const linked = useMemo(
+    () => new Set(savedFractals.filter((s) => s.source?.startsWith('preset:')).map((s) => s.id)),
+    [savedFractals]
+  );
+  const select = useCallback(
+    (f: GalleryFilter, q: string) => {
+      // search matches both language variants of the family name
+      const familyNames = (fid: FractalId) => {
+        const s = spec(fid);
+        return s ? [s.name[0], s.name[1]] : [];
+      };
+      const list = filterItems(items, f, q, familyNames);
+      if (f === 'favorites') return list.filter((it) => it.source !== 'preset');
+      return list.filter((it) => !(it.source === 'saved' && linked.has(it.refId)));
+    },
+    [items, linked, spec]
+  );
+  const visible = useMemo(() => select(filter, query), [select, filter, query]);
+  const counts = useMemo(() => Object.fromEntries(GALLERY_FILTERS.map((f) => [f, select(f, '').length])), [select]);
 
   const open = (item: GalleryItem) => {
     const p = resolveParams(item.params, spec(item.family), params);
     // keep the user's custom formula unless the item itself is a formula view
-    const keep = item.family === 'formula' ? {} : { formula: params.formula, formula_mode: params.formula_mode, formula_params: params.formula_params };
+    const keep =
+      item.family === 'formula'
+        ? {}
+        : { formula: params.formula, formula_mode: params.formula_mode, formula_params: params.formula_params };
     loadState({ ...p, ...keep }, item.color ? resolveColor(item.color) : undefined);
-    navigate('/studio');
+    void navigate('/studio');
   };
 
   const fullState = (item: GalleryItem): { params: FractalParams; color: ColorParams } => ({
@@ -87,7 +137,7 @@ export default function Gallery() {
     try {
       await fn();
     } catch (e) {
-      notify(String((e as Error).message || e), 'err');
+      notify(errorText(e), 'err');
     } finally {
       setBusy(null);
     }
@@ -99,7 +149,9 @@ export default function Gallery() {
       // a preset favourite is only a marker record: un-starring removes it from the library
       if (rec?.favorite) return guarded(item.key, () => deleteSavedFractal(rec.id));
       if (rec) return guarded(item.key, () => updateSavedFractal({ ...rec, favorite: true }));
-      return guarded(item.key, () => saveFractal(label(item.name), { ...fullState(item), favorite: true, source: presetSourceTag(item.refId) }));
+      return guarded(item.key, () =>
+        saveFractal(label(item.name), { ...fullState(item), favorite: true, source: presetSourceTag(item.refId) })
+      );
     }
     if (item.source === 'saved') {
       const rec = savedFractals.find((s) => s.id === item.refId);
@@ -108,7 +160,9 @@ export default function Gallery() {
       return guarded(item.key, () => updateSavedFractal({ ...rec, favorite: !rec.favorite }));
     }
     // bookmarks and discoveries live in the project; favouriting copies them into the server library
-    return guarded(item.key, () => saveFractal(label(item.name), { ...fullState(item), favorite: true, source: item.source }));
+    return guarded(item.key, () =>
+      saveFractal(label(item.name), { ...fullState(item), favorite: true, source: item.source })
+    );
   };
 
   const remove = (item: GalleryItem) => {
@@ -157,12 +211,19 @@ export default function Gallery() {
     />
   );
   const grid = (list: GalleryItem[]) => (
-    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>{list.map(card)}</div>
+    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
+      {list.map(card)}
+    </div>
   );
 
   const userGroups: { id: 'saved' | 'bookmark' | 'discovery'; title: string; icon: typeof Star; hint: string }[] = [
     { id: 'saved', title: t('gal.groupSaved'), icon: Star, hint: t('gal.groupSavedHint') },
-    { id: 'bookmark', title: t('gal.groupBookmarks', { name: project.name }), icon: BookmarkIcon, hint: t('gal.groupBookmarksHint') },
+    {
+      id: 'bookmark',
+      title: t('gal.groupBookmarks', { name: project.name }),
+      icon: BookmarkIcon,
+      hint: t('gal.groupBookmarksHint')
+    },
     { id: 'discovery', title: t('gal.groupDiscoveries'), icon: Compass, hint: t('gal.groupDiscoveriesHint') }
   ];
 
@@ -183,12 +244,24 @@ export default function Gallery() {
               className="h-7 w-full rounded-[3px] border border-ff-line bg-ff-bg pl-6 pr-6 text-[11.5px] text-ff-ink placeholder:text-ff-mute focus:border-ff-accent/70 focus:outline-none"
             />
             {query ? (
-              <button type="button" aria-label={t('common.reset')} onClick={() => setQuery('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ff-mute hover:text-ff-ink">
+              <button
+                type="button"
+                aria-label={t('common.reset')}
+                onClick={() => setQuery('')}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ff-mute hover:text-ff-ink"
+              >
                 <X size={11} />
               </button>
             ) : null}
           </div>
-          <Button variant="primary" icon={Save} onClick={() => { setSaveName(project.name); setSaveOpen((v) => !v); }}>
+          <Button
+            variant="primary"
+            icon={Save}
+            onClick={() => {
+              setSaveName(project.name);
+              setSaveOpen((v) => !v);
+            }}
+          >
             {t('gal.saveCurrent')}
           </Button>
         </div>
@@ -210,8 +283,12 @@ export default function Gallery() {
             aria-label={t('common.name')}
           />
           <Chip>{label(spec(params.fractal)?.name) || params.fractal}</Chip>
-          <Button variant="primary" onClick={() => void saveCurrent()}>{t('common.save')}</Button>
-          <Button variant="ghost" onClick={() => setSaveOpen(false)}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={() => void saveCurrent()}>
+            {t('common.save')}
+          </Button>
+          <Button variant="ghost" onClick={() => setSaveOpen(false)}>
+            {t('common.cancel')}
+          </Button>
           <span className="text-[10.5px] text-ff-mute">{t('gal.saveHint')}</span>
         </div>
       ) : null}
@@ -232,7 +309,10 @@ export default function Gallery() {
               return (
                 <section key={g.id}>
                   <SectionTitle right={<span className="text-[10px] text-ff-mute">{list.length}</span>}>
-                    <span className="inline-flex items-center gap-1.5"><g.icon size={11} />{g.title}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <g.icon size={11} />
+                      {g.title}
+                    </span>
                   </SectionTitle>
                   {list.length ? grid(list) : <Note>{g.hint}</Note>}
                 </section>
@@ -240,7 +320,11 @@ export default function Gallery() {
             })}
           </div>
         ) : visible.length === 0 ? (
-          <EmptyState icon={Images} title={t('gal.empty')} description={filter === 'favorites' ? t('gal.emptyFavorites') : t('gal.emptyHint')} />
+          <EmptyState
+            icon={Images}
+            title={t('gal.empty')}
+            description={filter === 'favorites' ? t('gal.emptyFavorites') : t('gal.emptyHint')}
+          />
         ) : (
           grid(visible)
         )}

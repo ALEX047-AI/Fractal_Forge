@@ -5,12 +5,13 @@
  */
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { isAbort } from '../../api/client';
+import { isAbort, errorText } from '../../api/client';
 import type { FrameCache } from './frameCache';
 import { timeKey } from './frameCache';
 import { formatTime } from './timelineMath';
+import type { Translate } from '../../lib/i18n';
 
-type T = (k: string, v?: Record<string, string | number>) => string;
+type T = Translate;
 
 interface Props {
   cache: FrameCache | null;
@@ -46,8 +47,8 @@ export default function PreviewViewer({ cache, version, want, width, height, t }
           setError(null);
         }
       })
-      .catch((e) => {
-        if (alive && !isAbort(e)) setError(String((e as Error)?.message || e));
+      .catch((e: unknown) => {
+        if (alive && !isAbort(e)) setError(errorText(e));
       });
     return () => {
       alive = false;
@@ -55,7 +56,7 @@ export default function PreviewViewer({ cache, version, want, width, height, t }
   }, [cache, want, version]);
 
   // a frame from a previous cache (other keyframes / resolution) must never be shown
-  const valid = shown && shown.cache === cache ? shown : null;
+  const valid = shown?.cache === cache ? shown : null;
   const pending = !valid || timeKey(valid.time) !== timeKey(want);
 
   return (
@@ -82,7 +83,10 @@ export default function PreviewViewer({ cache, version, want, width, height, t }
           </div>
         ) : null}
         {error ? (
-          <div role="alert" className="absolute inset-x-2 bottom-2 flex items-start gap-1.5 border border-ff-err/40 bg-ff-bg/90 px-2 py-1 text-[11px] text-ff-err">
+          <div
+            role="alert"
+            className="absolute inset-x-2 bottom-2 flex items-start gap-1.5 border border-ff-err/40 bg-ff-bg/90 px-2 py-1 text-[11px] text-ff-err"
+          >
             <AlertTriangle size={12} className="mt-[1px] shrink-0" /> {t('anim.preview.error')}: {error}
           </div>
         ) : null}

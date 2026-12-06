@@ -17,12 +17,18 @@ const render: Dict = {
   'gpu.reason.mode': ['выбран режим CPU', 'CPU mode selected'],
   'gpu.reason.family': ['семейство не поддерживается GPU', 'family not supported on the GPU'],
   'gpu.reason.histogram': ['гистограммная окраска считается на сервере', 'histogram colouring runs on the server'],
-  'gpu.reason.precision': ['точности float32 недостаточно для этого масштаба', 'float32 precision is insufficient at this zoom'],
+  'gpu.reason.precision': [
+    'точности float32 недостаточно для этого масштаба',
+    'float32 precision is insufficient at this zoom'
+  ],
   'gpu.reason.deep': ['глубокий зум — perturbation на сервере', 'deep zoom — perturbation on the server'],
   'gpu.reason.nowebgl': ['WebGL недоступен', 'WebGL unavailable'],
   'gpu.reason.failed': ['GPU-рендер отключён после ошибки', 'GPU renderer disabled after an error'],
   'gpu.lowPrecision': ['GPU: float32 на пределе точности', 'GPU: float32 at its precision limit'],
-  'gpu.failed': ['GPU-рендер недоступен ({why}) — переключено на CPU (сервер)', 'GPU renderer unavailable ({why}) — switched to CPU (server)'],
+  'gpu.failed': [
+    'GPU-рендер недоступен ({why}) — переключено на CPU (сервер)',
+    'GPU renderer unavailable ({why}) — switched to CPU (server)'
+  ],
   'gpu.lost': ['контекст WebGL потерян', 'WebGL context lost'],
   'gpu.retry': ['Повторить GPU', 'Retry GPU'],
 
@@ -50,7 +56,10 @@ const render: Dict = {
   ],
   'deep.depth': ['глубина', 'depth'],
   'deep.limit': ['Достигнут предел глубины', 'Depth limit reached'],
-  'deep.precisionOther': ['предел float64: глубокий зум доступен только для Мандельброта и Жюлиа', 'float64 limit: deep zoom is available for Mandelbrot and Julia only']
+  'deep.precisionOther': [
+    'предел float64: глубокий зум доступен только для Мандельброта и Жюлиа',
+    'float64 limit: deep zoom is available for Mandelbrot and Julia only'
+  ]
 };
 
 export default render;

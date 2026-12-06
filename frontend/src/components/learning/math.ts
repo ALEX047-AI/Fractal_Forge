@@ -11,7 +11,12 @@ export function demoParams(p: Partial<FractalParams>): FractalParams {
 /** Magnify `view` by factor^steps keeping the plane point `(px, py)` fixed. */
 export function zoomToward<T extends ViewLike>(view: T, px: number, py: number, factor: number, steps = 1): T {
   const k = Math.pow(factor, steps);
-  return { ...view, center_x: px + (view.center_x - px) / k, center_y: py + (view.center_y - py) / k, span: view.span / k };
+  return {
+    ...view,
+    center_x: px + (view.center_x - px) / k,
+    center_y: py + (view.center_y - py) / k,
+    span: view.span / k
+  };
 }
 
 /** SVG path for an orbit in screen space. Far-away points are clamped so the path stays drawable. */
@@ -65,7 +70,22 @@ export function sci(v: number, digits = 2): string {
   return `${m.toFixed(digits - 1)}·10${superscript(e)}`;
 }
 
-const SUP: Record<string, string> = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+const SUP: Record<string, string> = {
+  '-': '⁻',
+  0: '⁰',
+  1: '¹',
+  2: '²',
+  3: '³',
+  4: '⁴',
+  5: '⁵',
+  6: '⁶',
+  7: '⁷',
+  8: '⁸',
+  9: '⁹'
+};
 export function superscript(n: number): string {
-  return String(n).split('').map((ch) => SUP[ch] ?? ch).join('');
+  return String(n)
+    .split('')
+    .map((ch) => SUP[ch] ?? ch)
+    .join('');
 }

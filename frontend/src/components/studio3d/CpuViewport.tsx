@@ -24,7 +24,17 @@ interface Props {
   onFrame: (f: CpuFrame) => void;
 }
 
-export default function CpuViewport({ settings, paletteId, stops, cpuWidth, ariaLabel, t, onCamera, onReset, onFrame }: Props) {
+export default function CpuViewport({
+  settings,
+  paletteId,
+  stops,
+  cpuWidth,
+  ariaLabel,
+  t,
+  onCamera,
+  onReset,
+  onFrame
+}: Props) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [aspect, setAspect] = useState(4 / 3);
   const [dragging, setDragging] = useState(false);
@@ -82,7 +92,12 @@ export default function CpuViewport({ settings, paletteId, stops, cpuWidth, aria
       {...handlers}
     >
       {frame ? (
-        <img src={frame.url} alt="" draggable={false} className="pointer-events-none h-full w-full select-none object-contain" />
+        <img
+          src={frame.url}
+          alt=""
+          draggable={false}
+          className="pointer-events-none h-full w-full select-none object-contain"
+        />
       ) : null}
       {busy ? (
         <div className="pointer-events-none absolute bottom-12 right-2 flex items-center gap-1.5 border border-ff-line bg-ff-bg/85 px-2 py-1 text-[10.5px] text-ff-dim">
@@ -91,7 +106,10 @@ export default function CpuViewport({ settings, paletteId, stops, cpuWidth, aria
         </div>
       ) : null}
       {error ? (
-        <div role="alert" className="absolute inset-x-2 bottom-10 border border-ff-err/40 bg-ff-err/10 px-2 py-1.5 text-[11px] text-ff-err">
+        <div
+          role="alert"
+          className="absolute inset-x-2 bottom-10 border border-ff-err/40 bg-ff-err/10 px-2 py-1.5 text-[11px] text-ff-err"
+        >
           {t('s3d.cpu.error')}: {error}
         </div>
       ) : null}

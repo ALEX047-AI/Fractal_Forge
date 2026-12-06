@@ -1,10 +1,23 @@
 import { DEFAULT_3D, PRESETS_3D, sanitize3D } from './settings';
 import { SHADER_UNIFORMS, shaderSources } from './shaders';
-import { MAX_STOPS, adaptScale, buildCpuRequest, buildUniforms, canvasSize, fitCpuSize, hexToVec3, packStops } from './uniforms';
+import {
+  MAX_STOPS,
+  adaptScale,
+  buildCpuRequest,
+  buildUniforms,
+  canvasSize,
+  fitCpuSize,
+  hexToVec3,
+  packStops
+} from './uniforms';
 
 describe('packStops', () => {
   it('sorts stops and pads to 8 with the last colour at position 1', () => {
-    const p = packStops([{ pos: 1, color: '#ffffff' }, { pos: 0, color: '#000000' }, { pos: 0.5, color: '#ff0000' }]);
+    const p = packStops([
+      { pos: 1, color: '#ffffff' },
+      { pos: 0, color: '#000000' },
+      { pos: 0.5, color: '#ff0000' }
+    ]);
     expect(p.count).toBe(3);
     expect(Array.from(p.positions)).toEqual([0, 0.5, 1, 1, 1, 1, 1, 1]);
     expect(Array.from(p.colors.slice(0, 9))).toEqual([0, 0, 0, 1, 0, 0, 1, 1, 1]);
@@ -14,7 +27,10 @@ describe('packStops', () => {
   });
 
   it('keeps positions ascending when the last stop is below 1', () => {
-    const p = packStops([{ pos: 0.2, color: '#102030' }, { pos: 0.6, color: '#405060' }]);
+    const p = packStops([
+      { pos: 0.2, color: '#102030' },
+      { pos: 0.6, color: '#405060' }
+    ]);
     const pos = Array.from(p.positions);
     for (let i = 1; i < pos.length; i += 1) expect(pos[i]).toBeGreaterThanOrEqual(pos[i - 1]);
     // padded segment has the same colour at both ends → constant after the last stop
@@ -39,7 +55,10 @@ describe('packStops', () => {
 
 describe('buildUniforms', () => {
   it('provides every uniform declared in the shader', () => {
-    const u = buildUniforms(DEFAULT_3D, [{ pos: 0, color: '#000000' }, { pos: 1, color: '#ffffff' }]);
+    const u = buildUniforms(DEFAULT_3D, [
+      { pos: 0, color: '#000000' },
+      { pos: 1, color: '#ffffff' }
+    ]);
     expect(Object.keys(u).sort()).toEqual([...SHADER_UNIFORMS].sort());
   });
 
@@ -54,7 +73,10 @@ describe('buildUniforms', () => {
   });
 
   it('turns disabled AO/shadows into zero factors and uses custom colours', () => {
-    const u = buildUniforms({ ...DEFAULT_3D, ao: false, shadows: false, colorSource: 'custom', colorA: '#ff0000', colorB: '#0000ff' }, []);
+    const u = buildUniforms(
+      { ...DEFAULT_3D, ao: false, shadows: false, colorSource: 'custom', colorA: '#ff0000', colorB: '#0000ff' },
+      []
+    );
     expect(u.uAO.value).toBe(0);
     expect(u.uShadows.value).toBe(0);
     const cols = Array.from(u.uStopCol.value as Float32Array);
@@ -104,7 +126,16 @@ describe('CPU reference request', () => {
 
   it('carries the same scene as the GPU view', () => {
     const s = { ...DEFAULT_3D, yaw: 1000, pitch: -95, maxSteps: 9999, lightAzimuth: 0, lightElevation: 0 };
-    const req = buildCpuRequest(s, 'gold', [{ pos: 1, color: '#ffffff' }, { pos: 0, color: '#000000' }], 480, 360);
+    const req = buildCpuRequest(
+      s,
+      'gold',
+      [
+        { pos: 1, color: '#ffffff' },
+        { pos: 0, color: '#000000' }
+      ],
+      480,
+      360
+    );
     expect(req.yaw).toBe(720);
     expect(req.pitch).toBe(-89);
     expect(req.max_steps).toBe(512);
@@ -115,13 +146,24 @@ describe('CPU reference request', () => {
     expect(sponge.iterations).toBe(5);
     expect(sponge.stops).toBeNull();
     const custom = buildCpuRequest({ ...DEFAULT_3D, colorSource: 'custom' }, 'gold', [], 320, 240);
-    expect(custom.stops).toEqual([{ pos: 0, color: DEFAULT_3D.colorA }, { pos: 1, color: DEFAULT_3D.colorB }]);
+    expect(custom.stops).toEqual([
+      { pos: 0, color: DEFAULT_3D.colorA },
+      { pos: 1, color: DEFAULT_3D.colorB }
+    ]);
   });
 });
 
 describe('settings', () => {
   it('sanitises persisted junk', () => {
-    const s = sanitize3D({ shape: 'torus', power: 99, iterations: 3.7, background: 'blue', ao: 'yes', pitch: 120, extra: 1 });
+    const s = sanitize3D({
+      shape: 'torus',
+      power: 99,
+      iterations: 3.7,
+      background: 'blue',
+      ao: 'yes',
+      pitch: 120,
+      extra: 1
+    });
     expect(s.shape).toBe('mandelbulb');
     expect(s.power).toBe(16);
     expect(s.iterations).toBe(4);

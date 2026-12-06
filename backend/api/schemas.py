@@ -2,17 +2,39 @@
 
 The TypeScript mirror lives in ``frontend/src/api/types.ts``.
 """
+
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+import math
+from typing import Any, Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..config import LIMITS
+from ..core.perturb import HP_MAX_LEN, parse_hp
+from ..errors import FFError
 
-FractalId = Literal["mandelbrot", "julia", "burningship", "multibrot", "multijulia", "tricorn", "phoenix",
-                    "newton", "lyapunov", "sierpinski", "carpet", "cantor", "koch", "dragon", "fern", "formula"]
-Fin = dict(allow_inf_nan=False)
+FractalId = Literal[
+    "mandelbrot",
+    "julia",
+    "burningship",
+    "multibrot",
+    "multijulia",
+    "tricorn",
+    "phoenix",
+    "newton",
+    "lyapunov",
+    "sierpinski",
+    "carpet",
+    "cantor",
+    "koch",
+    "dragon",
+    "fern",
+    "formula",
+]
+#: rejects NaN and ±inf in float fields (pydantic accepts them by default)
+Fin = {"allow_inf_nan": False}
+MAX_FORMULA_PARAMS = 8
 
 
 class Stop(BaseModel):
@@ -23,6 +45,7 @@ class Stop(BaseModel):
 
 class FractalIn(BaseModel):
     """Mathematical parameters (aliases keep the MVP contract working)."""
+
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     fractal: FractalId = Field("mandelbrot", validation_alias=AliasChoices("fractal", "model"))
@@ -50,43 +73,42 @@ class FractalIn(BaseModel):
     formula_params: dict[str, list[float]] = Field(default_factory=dict)
     smooth: bool = True
     # exact decimal centre (deep zoom / perturbation); both or neither
-    center_x_hp: Optional[str] = Field(None, max_length=1100)
-    center_y_hp: Optional[str] = Field(None, max_length=1100)
+    center_x_hp: str | None = Field(None, max_length=HP_MAX_LEN)
+    center_y_hp: str | None = Field(None, max_length=HP_MAX_LEN)
 
     @field_validator("center_x_hp", "center_y_hp")
     @classmethod
-    def _hp(cls, v: Optional[str]) -> Optional[str]:
+    def _hp(cls, v: str | None) -> str | None:
         if v is None:
             return v
-        from ..core.perturb import parse_hp
-
-        parse_hp(v)  # ValueError -> 422
+        parse_hp(v)  # FFError (a ValueError) -> 422
         return v.strip()
 
     @model_validator(mode="after")
-    def _hp_pair(self) -> "FractalIn":
+    def _hp_pair(self) -> FractalIn:
         if (self.center_x_hp is None) != (self.center_y_hp is None):
-            raise ValueError("center_x_hp и center_y_hp задаются вместе")
+            raise FFError("hp_pair_required")
         return self
 
     @field_validator("formula_params")
     @classmethod
     def _fp(cls, v: dict[str, list[float]]) -> dict[str, list[float]]:
-        if len(v) > 8:
-            raise ValueError("Не более 8 параметров формулы")
+        if len(v) > MAX_FORMULA_PARAMS:
+            raise FFError("formula_params_too_many", max=MAX_FORMULA_PARAMS)
         for k, val in v.items():
             if not (1 <= len(val) <= 2):
-                raise ValueError(f"Параметр {k}: ожидается [re] или [re, im]")
+                raise FFError("formula_param_shape", name=k)
+            if not all(math.isfinite(x) for x in val):
+                raise FFError("param_not_finite", name=k)
         return v
-
-    def params(self) -> dict[str, Any]:
-        return self.model_dump()
 
 
 class ColorIn(BaseModel):
+    """Colouring parameters (mirrored by ``ColorParams``)."""
+
     model_config = ConfigDict(extra="forbid")
     palette: str = Field("cosmic", max_length=64)
-    stops: Optional[list[Stop]] = Field(None, max_length=64)
+    stops: list[Stop] | None = Field(None, max_length=64)
     interpolation: Literal["linear", "smooth", "step"] = "linear"
     color_mode: Literal["cyclic", "normalized", "log", "histogram"] = "cyclic"
     color_density: float = Field(1.0, ge=0.01, le=100, **Fin)
@@ -95,34 +117,22 @@ class ColorIn(BaseModel):
     invert: bool = False
     interior_color: str = Field("#070a12", pattern=r"^#[0-9a-fA-F]{6}$")
 
-    def as_dict(self) -> dict[str, Any]:
-        d = self.model_dump()
-        d["stops"] = [s.model_dump() for s in self.stops] if self.stops else None
-        return d
 
-
-class RenderIn(FractalIn):
+class RenderIn(FractalIn, ColorIn):
     """Flat render request: fractal parameters + colouring + output."""
+
     width: int = Field(800, ge=8, le=LIMITS.max_side)
     height: int = Field(600, ge=8, le=LIMITS.max_side)
     supersample: int = Field(1, ge=1, le=LIMITS.max_supersample)
     format: Literal["png", "jpeg", "jpg", "webp"] = "png"
     quality: int = Field(92, ge=10, le=100)
-    # colouring (flat for convenience)
-    palette: str = Field("cosmic", max_length=64)
-    stops: Optional[list[Stop]] = Field(None, max_length=64)
-    interpolation: Literal["linear", "smooth", "step"] = "linear"
-    color_mode: Literal["cyclic", "normalized", "log", "histogram"] = "cyclic"
-    color_density: float = Field(1.0, ge=0.01, le=100, **Fin)
-    color_offset: float = Field(0.0, ge=-10, le=10, **Fin)
-    contrast: float = Field(1.0, ge=0.1, le=10, **Fin)
-    invert: bool = False
-    interior_color: str = Field("#070a12", pattern=r"^#[0-9a-fA-F]{6}$")
 
     def fractal_params(self) -> dict[str, Any]:
+        """The mathematical parameters only (input of ``FractalParams.from_dict``)."""
         return {k: v for k, v in self.model_dump().items() if k in FractalIn.model_fields}
 
     def color_params(self) -> dict[str, Any]:
+        """The colouring parameters only (input of ``ColorParams.from_dict``), stops as plain dicts."""
         d = {k: getattr(self, k) for k in ColorIn.model_fields}
         d["stops"] = [s.model_dump() for s in self.stops] if self.stops else None
         return d
@@ -157,15 +167,15 @@ class Render3DIn(BaseModel):
     light_z: float = Field(0.4, ge=-1, le=1, **Fin)
     ambient: float = Field(0.25, ge=0, le=1, **Fin)
     palette: str = Field("gold", max_length=64)
-    stops: Optional[list[Stop]] = None
+    stops: list[Stop] | None = None
 
 
 class MeasureIn(FractalIn):
     width: int = Field(1024, ge=64, le=4096)
     height: int = Field(1024, ge=64, le=4096)
     target: Literal["set", "boundary", "exterior"] = "boundary"
-    fit_min: Optional[int] = Field(None, ge=1, le=4096)
-    fit_max: Optional[int] = Field(None, ge=1, le=4096)
+    fit_min: int | None = Field(None, ge=1, le=4096)
+    fit_max: int | None = Field(None, ge=1, le=4096)
     offsets: int = Field(1, ge=1, le=8)
 
 
@@ -175,7 +185,7 @@ class ResearchJobIn(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     target: Literal["set", "boundary", "exterior"] = "boundary"
     resolutions: list[int] = Field(default_factory=lambda: [128, 256, 512, 1024])
-    parameter: Optional[str] = None
+    parameter: str | None = None
     values: list[float] = Field(default_factory=list)
     size: int = Field(512, ge=64, le=2048)
     items: list[dict[str, Any]] = Field(default_factory=list)
@@ -185,23 +195,24 @@ class ResearchJobIn(BaseModel):
 class CsvIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rows: list[dict[str, Any]] = Field(max_length=100_000)
-    columns: Optional[list[str]] = None
-    meta: Optional[dict[str, Any]] = None
+    columns: list[str] | None = None
+    meta: dict[str, Any] | None = None
     filename: str = Field("fractalforge.csv", pattern=r"^[\w.\- ]{1,80}\.csv$")
 
 
 class DiscoveryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    base: dict[str, Any] = Field(default_factory=lambda: {"fractal": "julia", "center_x": 0, "center_y": 0,
-                                                           "span": 3.2, "max_iter": 200})
-    space: Optional[dict[str, list[Any]]] = None
+    base: dict[str, Any] = Field(
+        default_factory=lambda: {"fractal": "julia", "center_x": 0, "center_y": 0, "span": 3.2, "max_iter": 200}
+    )
+    space: dict[str, list[Any]] | None = None
     strategy: Literal["random", "evolution"] = "evolution"
     budget: int = Field(200, ge=4, le=3000)
     seed: int = Field(42, ge=0, le=2**31 - 1)
-    weights: Optional[dict[str, float]] = None
+    weights: dict[str, float] | None = None
     size: int = Field(128, ge=48, le=320)
     keep: int = Field(24, ge=1, le=60)
-    color: Optional[dict[str, Any]] = None
+    color: dict[str, Any] | None = None
 
 
 class Keyframe(BaseModel):

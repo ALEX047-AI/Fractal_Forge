@@ -10,6 +10,7 @@ dependencies, frontend production build), starts the server in the background,
 waits until ``/api/health`` answers and opens the browser.  The PID is kept in
 ``data/server.json`` so that ``stop`` only terminates the server it started.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,8 +46,8 @@ def run(cmd: list[str], **kw) -> None:
 
 def ensure_venv() -> None:
     if not VPY.exists():
-        if sys.version_info < (3, 11):
-            sys.exit("Нужен Python 3.11 или новее")
+        if sys.version_info < (3, 11):  # noqa: UP036  # the launcher may run under an older system Python
+            sys.exit("Нужен Python 3.11 или новее / Python 3.11 or newer is required")
         say("Создаю виртуальное окружение .venv …")
         venv.EnvBuilder(with_pip=True).create(VENV)
     stamp = VENV / ".requirements.stamp"
@@ -69,8 +70,10 @@ def ensure_frontend(rebuild: bool) -> None:
     if not n:
         if dist.exists():
             return
-        sys.exit("Нет собранного интерфейса (frontend/dist) и не найден Node.js/npm. Установите Node.js 20+ "
-                 "или скопируйте готовую папку frontend/dist.")
+        sys.exit(
+            "Нет собранного интерфейса (frontend/dist) и не найден Node.js/npm. Установите Node.js 20+ "
+            "или скопируйте готовую папку frontend/dist."
+        )
     fe = ROOT / "frontend"
     if not (fe / "node_modules").exists():
         say("Устанавливаю зависимости интерфейса (один раз) …")
@@ -90,7 +93,8 @@ def health(port: int, timeout: float = 1.0) -> dict | None:
 def alive(pid: int) -> bool:
     if WIN:
         # tasklist prints in the OEM code page: compare bytes, never decode
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True).stdout or b""
+        cmd = ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"]
+        out = subprocess.run(cmd, capture_output=True, check=False).stdout or b""
         return f'"{pid}"'.encode() in out
     try:
         os.kill(pid, 0)
@@ -119,7 +123,7 @@ def start(port: int, browser: bool, rebuild: bool) -> None:
     ensure_frontend(rebuild)
     DATA.mkdir(exist_ok=True)
     LOGS.mkdir(exist_ok=True)
-    log = open(LOGS / "server.log", "ab")
+    log = (LOGS / "server.log").open("ab")  # handed to the detached server process
     cmd = [str(VPY), "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(port)]
     kw: dict = {"cwd": ROOT, "stdout": log, "stderr": subprocess.STDOUT, "stdin": subprocess.DEVNULL}
     if WIN:
@@ -151,7 +155,7 @@ def stop() -> None:
     pid = st["pid"]
     if alive(pid):
         if WIN:
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
         else:
             try:
                 os.killpg(pid, signal.SIGTERM)
@@ -175,17 +179,17 @@ def status() -> None:
 
 def test(quick: bool) -> None:
     ensure_venv()
-    rc = subprocess.run([str(VPY), "-m", "pytest", "-q"], cwd=ROOT).returncode
+    rc = subprocess.run([str(VPY), "-m", "pytest", "-q"], cwd=ROOT, check=False).returncode
     if not quick:
         env = dict(os.environ, FF_DISABLE_JIT="1")
-        rc |= subprocess.run([str(VPY), "-m", "pytest", "-q"], cwd=ROOT, env=env).returncode
+        rc |= subprocess.run([str(VPY), "-m", "pytest", "-q"], cwd=ROOT, env=env, check=False).returncode
     n = npm()
     if n:
         fe = ROOT / "frontend"
         if not (fe / "node_modules").exists():
             run([n, "ci", "--no-audit", "--no-fund"], cwd=fe)
-        rc |= subprocess.run([n, "test"], cwd=fe).returncode
-        rc |= subprocess.run([n, "run", "build"], cwd=fe).returncode
+        rc |= subprocess.run([n, "test"], cwd=fe, check=False).returncode
+        rc |= subprocess.run([n, "run", "build"], cwd=fe, check=False).returncode
     else:
         say("npm не найден — тесты интерфейса пропущены")
     say("Все проверки пройдены." if rc == 0 else "Есть ошибки — см. вывод выше.")
@@ -196,7 +200,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="FractalForge launcher")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start")
-    s.add_argument("--port", type=int, default=int(os.environ.get("FF_PORT", 8000)))
+    s.add_argument("--port", type=int, default=int(os.environ.get("FF_PORT", "8000")))
     s.add_argument("--no-browser", action="store_true")
     s.add_argument("--rebuild", action="store_true")
     sub.add_parser("stop")

@@ -6,16 +6,25 @@
 import { Clapperboard, Film, Plus, ZoomIn } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, errorText } from '../api/client';
 import type { ColorParams, Easing, FractalParams, Keyframe } from '../api/types';
-import ExportPanel, { useExportJob } from '../components/animation/ExportPanel';
-import KeyframeInspector, { paramsSummary } from '../components/animation/KeyframeInspector';
+import ExportPanel from '../components/animation/ExportPanel';
+import { useExportJob } from '../components/animation/useExportJob';
+import KeyframeInspector from '../components/animation/KeyframeInspector';
+import { paramsSummary } from '../components/animation/paramsSummary';
 import PreviewViewer from '../components/animation/PreviewViewer';
 import ThumbStrip from '../components/animation/ThumbStrip';
 import Timeline from '../components/animation/Timeline';
 import Transport from '../components/animation/Transport';
 import {
-  frameCount, insertKeyframe, moveKeyframe, quantize, removeKeyframe, replaceKeyframeAt, sortKeyframes, zoomDive
+  frameCount,
+  insertKeyframe,
+  moveKeyframe,
+  quantize,
+  removeKeyframe,
+  replaceKeyframeAt,
+  sortKeyframes,
+  zoomDive
 } from '../components/animation/timelineMath';
 import { useFrameCache } from '../components/animation/useFrameCache';
 import { Button, Chip, EmptyState, Select, Tabs } from '../components/ui';
@@ -60,10 +69,13 @@ export default function Animation() {
   const kfRef = useRef(keyframes);
   kfRef.current = keyframes;
 
-  const fractalName = useCallback((id: string | undefined) => {
-    const s = id ? spec(id as FractalParams['fractal']) : undefined;
-    return s ? label(s.name) : id || '—';
-  }, [spec, label]);
+  const fractalName = useCallback(
+    (id: string | undefined) => {
+      const s = id ? spec(id as FractalParams['fractal']) : undefined;
+      return s ? label(s.name) : id || '—';
+    },
+    [spec, label]
+  );
 
   // keep selection / playhead valid
   useEffect(() => {
@@ -75,11 +87,14 @@ export default function Animation() {
 
   const setKeyframes = useCallback((kfs: Keyframe[]) => setAnimation({ keyframes: kfs }), [setAnimation]);
 
-  const seek = useCallback((tm: number) => {
-    setPlaying(false);
-    setBuffering(false);
-    setTime(Math.max(0, Math.min(Math.max(endTime, 0), quantize(tm, fps))));
-  }, [endTime, fps]);
+  const seek = useCallback(
+    (tm: number) => {
+      setPlaying(false);
+      setBuffering(false);
+      setTime(Math.max(0, Math.min(Math.max(endTime, 0), quantize(tm, fps))));
+    },
+    [endTime, fps]
+  );
 
   // ------------------------------------------------------------ playback (buffer-gated: advances only to cached frames)
   useEffect(() => {
@@ -146,14 +161,17 @@ export default function Animation() {
     }
     let alive = true;
     const id = setTimeout(() => {
-      api.animationState({ keyframes, time: stateTime })
+      api
+        .animationState({ keyframes, time: stateTime })
         .then((r) => {
           if (alive) {
             setInterp({ time: r.time, params: r.params });
             setInterpError(null);
           }
         })
-        .catch((e) => alive && setInterpError(String((e as Error)?.message || e)));
+        .catch((e: unknown) => {
+          if (alive) setInterpError(errorText(e));
+        });
     }, 140);
     return () => {
       alive = false;
@@ -163,7 +181,10 @@ export default function Animation() {
 
   // ------------------------------------------------------------ keyframe editing
   const newKeyframe = (tm: number, p: FractalParams = params, c: ColorParams = color): Keyframe => ({
-    time: tm, params: { ...p }, color: { ...c }, easing: 'ease-in-out'
+    time: tm,
+    params: { ...p },
+    color: { ...c },
+    easing: 'ease-in-out'
   });
 
   const addAt = (tm: number) => {
@@ -208,7 +229,8 @@ export default function Animation() {
     }
   };
 
-  const onEasing = (i: number, e: Easing) => setKeyframes(kfRef.current.map((k, j) => (j === i ? { ...k, easing: e } : k)));
+  const onEasing = (i: number, e: Easing) =>
+    setKeyframes(kfRef.current.map((k, j) => (j === i ? { ...k, easing: e } : k)));
 
   const onUpdate = (i: number) => {
     setKeyframes(kfRef.current.map((k, j) => (j === i ? { ...k, params: { ...params }, color: { ...color } } : k)));
@@ -216,15 +238,15 @@ export default function Animation() {
   };
 
   const onApply = (i: number) => {
+    if (i < 0 || i >= kfRef.current.length) return;
     const k = kfRef.current[i];
-    if (!k) return;
     loadState(k.params, k.color);
     notify(t('anim.applied'), 'ok');
   };
 
   const onDelete = (i: number) => {
+    if (i < 0 || i >= kfRef.current.length) return;
     const k = kfRef.current[i];
-    if (!k) return;
     askConfirm({
       title: t('anim.deleteTitle'),
       message: t('anim.deleteMsg', { time: k.time.toFixed(3) }),
@@ -238,7 +260,8 @@ export default function Animation() {
   };
 
   const diveEnd = quantize(endTime, fps);
-  const diveDisabled = params.span / 1000 < MIN_SPAN ? t('anim.diveTooDeep') : diveEnd <= 0 ? t('anim.diveTooShort') : null;
+  const diveDisabled =
+    params.span / 1000 < MIN_SPAN ? t('anim.diveTooDeep') : diveEnd <= 0 ? t('anim.diveTooShort') : null;
   const doZoomDive = () => {
     const apply = () => {
       setKeyframes(zoomDive(params, color, diveEnd));
@@ -247,7 +270,12 @@ export default function Animation() {
       notify(t('anim.diveCreated'), 'ok');
     };
     if (kfRef.current.length) {
-      askConfirm({ title: t('anim.diveTitle'), message: t('anim.diveReplace', { n: kfRef.current.length }), confirmLabel: t('anim.replace'), onConfirm: apply });
+      askConfirm({
+        title: t('anim.diveTitle'),
+        message: t('anim.diveReplace', { n: kfRef.current.length }),
+        confirmLabel: t('anim.replace'),
+        onConfirm: apply
+      });
     } else apply();
   };
 
@@ -289,18 +317,47 @@ export default function Animation() {
       <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1.5 border-b border-ff-line bg-ff-panel px-2 py-1">
         <Clapperboard size={13} className="text-ff-accent" aria-hidden />
         <span className="text-[12px] font-medium text-ff-ink">{t('anim.title')}</span>
-        <Chip tone="cyan">{keyframes.length} {t('anim.keysShort')}</Chip>
+        <Chip tone="cyan">
+          {keyframes.length} {t('anim.keysShort')}
+        </Chip>
         <div className="mx-1 h-4 w-px bg-ff-line" />
-        <Button size="xs" icon={Plus} onClick={() => addAt(time)} title={t('anim.addHint')}>{t('anim.add')}</Button>
-        <Button size="xs" icon={ZoomIn} onClick={doZoomDive} disabled={!!diveDisabled} title={diveDisabled || t('anim.diveHint')}>{t('anim.dive')}</Button>
+        <Button size="xs" icon={Plus} onClick={() => addAt(time)} title={t('anim.addHint')}>
+          {t('anim.add')}
+        </Button>
+        <Button
+          size="xs"
+          icon={ZoomIn}
+          onClick={doZoomDive}
+          disabled={!!diveDisabled}
+          title={diveDisabled || t('anim.diveHint')}
+        >
+          {t('anim.dive')}
+        </Button>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <span className="text-[10.5px] text-ff-mute">{t('anim.previewRes')}</span>
-          <Select ariaLabel={t('anim.previewRes')} className="w-[96px]" value={res} onChange={setRes}
-            options={(Object.keys(PREVIEW_RES) as PreviewRes[]).map((r) => ({ value: r, label: r.replace('x', '×') }))} />
+          <Select
+            ariaLabel={t('anim.previewRes')}
+            className="w-[96px]"
+            value={res}
+            onChange={setRes}
+            options={(Object.keys(PREVIEW_RES) as PreviewRes[]).map((r) => ({ value: r, label: r.replace('x', '×') }))}
+          />
           <span className="text-[10.5px] text-ff-mute">{t('anim.previewFps')}</span>
-          <Select ariaLabel={t('anim.previewFps')} className="w-[64px]" value={pfpsSel} onChange={setPfpsSel}
-            options={PREVIEW_FPS.map((f) => ({ value: f, label: f }))} />
-          <Button size="xs" variant="primary" icon={Film} onClick={() => setTab('export')} disabled={!hasKeys} title={hasKeys ? undefined : t('anim.exp.noKeys')}>
+          <Select
+            ariaLabel={t('anim.previewFps')}
+            className="w-[64px]"
+            value={pfpsSel}
+            onChange={setPfpsSel}
+            options={PREVIEW_FPS.map((f) => ({ value: f, label: f }))}
+          />
+          <Button
+            size="xs"
+            variant="primary"
+            icon={Film}
+            onClick={() => setTab('export')}
+            disabled={!hasKeys}
+            title={hasKeys ? undefined : t('anim.exp.noKeys')}
+          >
             {t('common.export')}
           </Button>
         </div>
@@ -319,9 +376,21 @@ export default function Animation() {
                   description={t('anim.empty.desc')}
                   action={
                     <div className="mt-1 flex flex-wrap justify-center gap-1.5">
-                      <Button size="sm" variant="primary" icon={Plus} onClick={() => addAt(0)}>{t('anim.empty.add')}</Button>
-                      <Button size="sm" icon={ZoomIn} onClick={doZoomDive} disabled={!!diveDisabled} title={diveDisabled || t('anim.diveHint')}>{t('anim.dive')}</Button>
-                      <Button size="sm" variant="ghost" onClick={() => navigate('/studio')}>{t('anim.empty.studio')}</Button>
+                      <Button size="sm" variant="primary" icon={Plus} onClick={() => addAt(0)}>
+                        {t('anim.empty.add')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon={ZoomIn}
+                        onClick={doZoomDive}
+                        disabled={!!diveDisabled}
+                        title={diveDisabled || t('anim.diveHint')}
+                      >
+                        {t('anim.dive')}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => navigate('/studio')}>
+                        {t('anim.empty.studio')}
+                      </Button>
                     </div>
                   }
                 />
@@ -330,11 +399,17 @@ export default function Animation() {
           </div>
 
           <div className="flex min-h-[26px] shrink-0 flex-wrap items-center gap-x-4 gap-y-0.5 border-t border-ff-line bg-ff-panel px-2 py-1 font-mono text-[10px]">
-            <span className="font-sans text-[10px] uppercase tracking-[0.08em] text-ff-mute">{t('anim.atPlayhead')}</span>
+            <span className="font-sans text-[10px] uppercase tracking-[0.08em] text-ff-mute">
+              {t('anim.atPlayhead')}
+            </span>
             {interpError ? <span className="text-ff-err">{interpError}</span> : null}
-            {!interpError && summary.length ? summary.map(([k, v]) => (
-              <span key={k} className="text-ff-dim"><span className="text-ff-mute">{k}</span> {v}</span>
-            )) : null}
+            {!interpError && summary.length
+              ? summary.map(([k, v]) => (
+                  <span key={k} className="text-ff-dim">
+                    <span className="text-ff-mute">{k}</span> {v}
+                  </span>
+                ))
+              : null}
             {!hasKeys ? <span className="text-ff-mute">—</span> : null}
           </div>
 
@@ -375,7 +450,15 @@ export default function Animation() {
               onAddAt={addAt}
             />
             {hasKeys ? (
-              <ThumbStrip keyframes={keyframes} duration={duration} fps={fps} count={8} current={time} onSeek={seek} t={t} />
+              <ThumbStrip
+                keyframes={keyframes}
+                duration={duration}
+                fps={fps}
+                count={8}
+                current={time}
+                onSeek={seek}
+                t={t}
+              />
             ) : (
               <p className="px-2 py-2 text-[10.5px] text-ff-mute">{t('anim.timelineHint')}</p>
             )}
@@ -383,7 +466,14 @@ export default function Animation() {
         </div>
 
         <aside className="ff-scroll flex max-h-[50vh] shrink-0 flex-col overflow-y-auto border-t border-ff-line bg-ff-panel lg:max-h-none lg:w-[296px] lg:border-l lg:border-t-0">
-          <Tabs value={tab} onChange={setTab} items={[{ value: 'kf', label: t('anim.tab.keyframe') }, { value: 'export', label: t('anim.tab.export') }]} />
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'kf', label: t('anim.tab.keyframe') },
+              { value: 'export', label: t('anim.tab.export') }
+            ]}
+          />
           {tab === 'kf' ? (
             <KeyframeInspector
               keyframes={keyframes}
@@ -401,7 +491,15 @@ export default function Animation() {
               onDelete={onDelete}
             />
           ) : (
-            <ExportPanel t={t} keyframes={keyframes} duration={duration} fps={fps} formats={formats} maxFrames={maxFrames} exportJob={exportJob} />
+            <ExportPanel
+              t={t}
+              keyframes={keyframes}
+              duration={duration}
+              fps={fps}
+              formats={formats}
+              maxFrames={maxFrames}
+              exportJob={exportJob}
+            />
           )}
         </aside>
       </div>

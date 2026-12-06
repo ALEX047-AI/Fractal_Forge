@@ -1,11 +1,12 @@
 """Numerical audit of box-counting (backend/research/studies.py): helpers and a quick run."""
+
 import json
 import math
 
 import numpy as np
 import pytest
 
-from backend.research import studies as S
+from backend.research import studies as S  # noqa: N812 - short alias of the module under test
 from backend.research.references import reference_mask
 
 
@@ -75,8 +76,16 @@ def test_run_all_quick_and_cli(tmp_path):
     assert S.main(["--quick", "--out", str(out)]) == 0
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["schema"] == S.SCHEMA and data["quick"] is True
-    assert set(data["sections"]) == {"resolution", "fit_range", "threshold", "thickness", "jpeg", "noise",
-                                     "uncertainty", "grid_shift"}
+    assert set(data["sections"]) == {
+        "resolution",
+        "fit_range",
+        "threshold",
+        "thickness",
+        "jpeg",
+        "noise",
+        "uncertainty",
+        "grid_shift",
+    }
     for name, rows in data["sections"].items():
         assert rows, name
     # strict JSON (no NaN) and numbers come from runs: re-running gives identical values

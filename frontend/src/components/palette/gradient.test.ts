@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import type { Stop } from '../../api/types';
 import {
-  MAX_STOPS, addStop, distributeEvenly, gradientCss, moveStop, normalizeHex, paletteToJson, parsePaletteJson, removeStop,
-  roundPos, sameStops, sampleGradient, slugify, sortWithIndex
+  MAX_STOPS,
+  addStop,
+  distributeEvenly,
+  gradientCss,
+  moveStop,
+  normalizeHex,
+  paletteToJson,
+  parsePaletteJson,
+  removeStop,
+  roundPos,
+  sameStops,
+  sampleGradient,
+  slugify,
+  sortWithIndex
 } from './gradient';
 
-const BW: Stop[] = [{ pos: 0, color: '#000000' }, { pos: 1, color: '#ffffff' }];
+const BW: Stop[] = [
+  { pos: 0, color: '#000000' },
+  { pos: 1, color: '#ffffff' }
+];
 
 describe('sampleGradient', () => {
   it('interpolates linearly, smoothly and in steps like the server LUT', () => {
@@ -15,7 +30,10 @@ describe('sampleGradient', () => {
     expect(sampleGradient(BW, 1, 'step')).toEqual([255, 255, 255]);
   });
   it('clamps outside the stop range', () => {
-    const s: Stop[] = [{ pos: 0.2, color: '#ff0000' }, { pos: 0.8, color: '#0000ff' }];
+    const s: Stop[] = [
+      { pos: 0.2, color: '#ff0000' },
+      { pos: 0.8, color: '#0000ff' }
+    ];
     expect(sampleGradient(s, 0)).toEqual([255, 0, 0]);
     expect(sampleGradient(s, 1)).toEqual([0, 0, 255]);
     expect(sampleGradient(s, -5)).toEqual([255, 0, 0]);
@@ -42,19 +60,37 @@ describe('stop editing', () => {
     expect(removeStop(three, 2)).toEqual({ stops: BW, index: 1 });
   });
   it('sorts and tracks the selected stop', () => {
-    const s: Stop[] = [{ pos: 0.9, color: '#111111' }, { pos: 0.1, color: '#222222' }, { pos: 0.5, color: '#333333' }];
+    const s: Stop[] = [
+      { pos: 0.9, color: '#111111' },
+      { pos: 0.1, color: '#222222' },
+      { pos: 0.5, color: '#333333' }
+    ];
     const r = sortWithIndex(s, 0);
     expect(r.stops.map((x) => x.pos)).toEqual([0.1, 0.5, 0.9]);
     expect(r.index).toBe(2);
   });
   it('distributes evenly', () => {
-    const s: Stop[] = [{ pos: 0.9, color: '#111111' }, { pos: 0.1, color: '#222222' }, { pos: 0.2, color: '#333333' }];
+    const s: Stop[] = [
+      { pos: 0.9, color: '#111111' },
+      { pos: 0.1, color: '#222222' },
+      { pos: 0.2, color: '#333333' }
+    ];
     expect(distributeEvenly(s).map((x) => x.pos)).toEqual([0, 0.5, 1]);
     expect(distributeEvenly(s).map((x) => x.color)).toEqual(['#222222', '#333333', '#111111']);
   });
   it('compares stop sets regardless of order and case', () => {
-    expect(sameStops(BW, [{ pos: 1, color: '#FFFFFF' }, { pos: 0, color: '#000000' }])).toBe(true);
-    expect(sameStops(BW, [{ pos: 1, color: '#fffffe' }, { pos: 0, color: '#000000' }])).toBe(false);
+    expect(
+      sameStops(BW, [
+        { pos: 1, color: '#FFFFFF' },
+        { pos: 0, color: '#000000' }
+      ])
+    ).toBe(true);
+    expect(
+      sameStops(BW, [
+        { pos: 1, color: '#fffffe' },
+        { pos: 0, color: '#000000' }
+      ])
+    ).toBe(false);
   });
 });
 
@@ -76,13 +112,19 @@ describe('gradientCss', () => {
 
 describe('palette JSON', () => {
   it('round-trips export → import', () => {
-    const s: Stop[] = [{ pos: 1, color: '#ffffff' }, { pos: 0, color: '#102030' }];
+    const s: Stop[] = [
+      { pos: 1, color: '#ffffff' },
+      { pos: 0, color: '#102030' }
+    ];
     const r = parsePaletteJson(paletteToJson('Ночь', s, 'smooth'));
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.palette.name).toBe('Ночь');
       expect(r.palette.interpolation).toBe('smooth');
-      expect(r.palette.stops).toEqual([{ pos: 0, color: '#102030' }, { pos: 1, color: '#ffffff' }]);
+      expect(r.palette.stops).toEqual([
+        { pos: 0, color: '#102030' },
+        { pos: 1, color: '#ffffff' }
+      ]);
     }
   });
   it('accepts [ru, en] names and a missing interpolation', () => {
@@ -100,7 +142,9 @@ describe('palette JSON', () => {
     expect(keys('{}')).toEqual(['pstu.err.noStops']);
     expect(keys(JSON.stringify({ stops: [{ pos: 0, color: '#000000' }] }))).toEqual(['pstu.err.tooFew']);
     expect(keys(JSON.stringify({ stops: [{ pos: 2, color: '#000000' }, { pos: 0.5, color: 'red' }, 5] }))).toEqual([
-      'pstu.err.pos', 'pstu.err.color', 'pstu.err.stopShape'
+      'pstu.err.pos',
+      'pstu.err.color',
+      'pstu.err.stopShape'
     ]);
     expect(keys(JSON.stringify({ stops: BW, interpolation: 'cubic' }))).toEqual(['pstu.err.interp']);
     const many = Array.from({ length: MAX_STOPS + 1 }, (_, i) => ({ pos: i / MAX_STOPS, color: '#000000' }));

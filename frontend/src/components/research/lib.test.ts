@@ -1,13 +1,36 @@
 import type { BoxRow, MeasureResult } from '../../api/types';
 import {
-  addResolution, compareJob, compareMeasure, defaultBoxSizes, effectiveFitRange, extent, fmt, fmtSigned, fmtTick, interceptThroughMean,
-  jobCsvRows, linearScale, linspace, measureCsvRows, niceTicks, parseRoi, scalesInRange, slug, stripImages,
-  type ResolutionResult, type SensitivityResult
+  addResolution,
+  compareJob,
+  compareMeasure,
+  defaultBoxSizes,
+  effectiveFitRange,
+  extent,
+  fmt,
+  fmtSigned,
+  fmtTick,
+  interceptThroughMean,
+  jobCsvRows,
+  linearScale,
+  linspace,
+  measureCsvRows,
+  niceTicks,
+  parseRoi,
+  scalesInRange,
+  slug,
+  stripImages,
+  type ResolutionResult,
+  type SensitivityResult
 } from './lib';
 import { translateWarning, warningKey } from './warnings';
 
 const row = (s: number, n: number, fit = true): BoxRow => ({
-  box_size: s, count: n, log_inv_size: Math.log(1 / s), log_count: Math.log(n), used_in_fit: fit, local_slope: null
+  box_size: s,
+  count: n,
+  log_inv_size: Math.log(1 / s),
+  log_count: Math.log(n),
+  used_in_fit: fit,
+  local_slope: null
 });
 
 describe('linspace', () => {
@@ -52,7 +75,12 @@ describe('addResolution / parseRoi', () => {
     expect(addResolution([128, 512], 256)).toEqual([128, 256, 512]);
     expect(addResolution([128], 128)).toBeNull();
     expect(addResolution([128], 32)).toBeNull();
-    expect(addResolution(Array.from({ length: 12 }, (_, i) => 64 + i), 4096)).toBeNull();
+    expect(
+      addResolution(
+        Array.from({ length: 12 }, (_, i) => 64 + i),
+        4096
+      )
+    ).toBeNull();
   });
   it('parses ROI strings', () => {
     expect(parseRoi('')).toBeNull();
@@ -122,8 +150,14 @@ describe('CSV rows', () => {
   });
   it('names the swept parameter column', () => {
     const r: SensitivityResult = {
-      kind: 'sensitivity', parameter: 'max_iter', target: 'boundary', summary: null, config: {},
-      rows: [{ value: 100, dimension: 1.2, r_squared: 0.99, ci_low: 1.1, ci_high: 1.3, fill_fraction: 0.1, error: null }]
+      kind: 'sensitivity',
+      parameter: 'max_iter',
+      target: 'boundary',
+      summary: null,
+      config: {},
+      rows: [
+        { value: 100, dimension: 1.2, r_squared: 0.99, ci_low: 1.1, ci_high: 1.3, fill_fraction: 0.1, error: null }
+      ]
     };
     expect(jobCsvRows(r)[0]).toMatchObject({ max_iter: 100, dimension: 1.2 });
   });
@@ -141,20 +175,32 @@ describe('reproducibility', () => {
     expect(r.deltaDimension).toBeCloseTo(0.1);
   });
   it('compares study series', () => {
-    const s: ResolutionResult = { kind: 'resolution', target: 'set', reference: null, config: {},
-      rows: [{ resolution: 128, dimension: 1.5, r_squared: 1, ci_low: 1, ci_high: 2, scales: 4 }] };
+    const s: ResolutionResult = {
+      kind: 'resolution',
+      target: 'set',
+      reference: null,
+      config: {},
+      rows: [{ resolution: 128, dimension: 1.5, r_squared: 1, ci_low: 1, ci_high: 2, scales: 4 }]
+    };
     expect(compareJob(s, s).identical).toBe(true);
     expect(compareJob(s, { ...s, rows: [{ ...s.rows[0], dimension: 1.4 }] }).identical).toBe(false);
   });
   it('strips images before storing', () => {
-    expect(stripImages({ a: 1, mask_png: 'x', rows: [{ mask_png: 'y', b: 2 }], thumbnail: 'z' })).toEqual({ a: 1, rows: [{ b: 2 }] });
+    expect(stripImages({ a: 1, mask_png: 'x', rows: [{ mask_png: 'y', b: 2 }], thumbnail: 'z' })).toEqual({
+      a: 1,
+      rows: [{ b: 2 }]
+    });
   });
 });
 
 describe('backend warnings', () => {
-  const t = (k: string, v?: Record<string, string | number>) => `${k}${v && Object.keys(v).length ? JSON.stringify(v) : ''}`;
+  const t = (k: string, v?: Record<string, string | number>) =>
+    `${k}${v && Object.keys(v).length ? JSON.stringify(v) : ''}`;
   it('maps known messages to i18n keys', () => {
-    expect(warningKey('R² = 0.9812 < 0.99: зависимость')).toEqual({ key: 'research.warn.lowR2', vars: { r2: '0.9812' } });
+    expect(warningKey('R² = 0.9812 < 0.99: зависимость')).toEqual({
+      key: 'research.warn.lowR2',
+      vars: { r2: '0.9812' }
+    });
     expect(translateWarning('Мало масштабов в регрессии (< 5)', t)).toBe('research.warn.fewScales');
   });
   it('keeps unknown messages verbatim', () => {

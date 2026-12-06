@@ -3,13 +3,14 @@
  * a zoom curve lane and a scrubbable playhead.
  */
 import { Diamond, Search } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Easing, Keyframe } from '../../api/types';
 import { REFERENCE_SPAN } from '../../lib/view';
-import { cn } from '../ui';
+import { cn } from '../../lib/cn';
 import { rulerLabel, rulerTicks, spanAt } from './timelineMath';
+import type { Translate } from '../../lib/i18n';
 
-type T = (k: string, v?: Record<string, string | number>) => string;
+type T = Translate;
 
 interface Props {
   keyframes: Keyframe[];
@@ -36,7 +37,21 @@ const EASING_COLOR: Record<Easing, string> = {
   hold: 'rgb(var(--ff-warn) / 0.3)'
 };
 
-export default function Timeline({ keyframes, duration, fps, time, selected, t, onSeek, onScrub, onSelect, onMove, onMoveEnd, onDelete, onAddAt }: Props) {
+export default function Timeline({
+  keyframes,
+  duration,
+  fps,
+  time,
+  selected,
+  t,
+  onSeek,
+  onScrub,
+  onSelect,
+  onMove,
+  onMoveEnd,
+  onDelete,
+  onAddAt
+}: Props) {
   const areaRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(600);
   const dragRef = useRef<{ index: number; pointer: number } | null>(null);
@@ -54,7 +69,7 @@ export default function Timeline({ keyframes, duration, fps, time, selected, t, 
   // 8 px inset on both sides so diamonds at 0 and at the end stay fully visible
   const INSET = 8;
   const inner = Math.max(1, width - 2 * INSET);
-  const x = (tm: number) => INSET + (tm / range) * inner;
+  const x = useCallback((tm: number) => INSET + (tm / range) * inner, [range, inner]);
   const timeAt = (clientX: number) => {
     const r = areaRef.current?.getBoundingClientRect();
     if (!r) return 0;
@@ -75,9 +90,12 @@ export default function Timeline({ keyframes, duration, fps, time, selected, t, 
     const hi = Math.max(...vals);
     const H = 30;
     const flat = hi - lo < 1e-9;
-    const pts = vals.map((v, i) => `${x((range * i) / n).toFixed(1)},${(flat ? H / 2 : H - 3 - ((v - lo) / (hi - lo)) * (H - 6)).toFixed(1)}`);
+    const pts = vals.map(
+      (v, i) =>
+        `${x((range * i) / n).toFixed(1)},${(flat ? H / 2 : H - 3 - ((v - lo) / (hi - lo)) * (H - 6)).toFixed(1)}`
+    );
     return { d: `M${pts.join(' L')}`, lo, hi, H };
-  }, [keyframes, range, width]);
+  }, [keyframes, range, width, x]);
 
   const scrubStart = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -112,12 +130,17 @@ export default function Timeline({ keyframes, duration, fps, time, selected, t, 
       <div className="flex">
         {/* lane headers */}
         <div className="shrink-0 border-r border-ff-line" style={{ width: HEAD }}>
-          <div className="flex h-[22px] items-center border-b border-ff-line px-2 font-mono text-[9.5px] text-ff-mute">{fps} fps</div>
+          <div className="flex h-[22px] items-center border-b border-ff-line px-2 font-mono text-[9.5px] text-ff-mute">
+            {fps} fps
+          </div>
           <div className="flex h-[34px] items-center gap-1.5 border-b border-ff-line/60 px-2 text-[10.5px] text-ff-dim">
             <Diamond size={10} className="text-ff-accent" aria-hidden /> {t('anim.lane.keys')}
             <span className="ml-auto font-mono text-[9.5px] text-ff-mute">{keyframes.length}</span>
           </div>
-          <div className="flex h-[30px] items-center gap-1.5 border-b border-ff-line/60 px-2 text-[10.5px] text-ff-dim" title={t('anim.lane.zoomHint')}>
+          <div
+            className="flex h-[30px] items-center gap-1.5 border-b border-ff-line/60 px-2 text-[10.5px] text-ff-dim"
+            title={t('anim.lane.zoomHint')}
+          >
             <Search size={10} className="text-ff-cyan" aria-hidden /> {t('anim.lane.zoom')}
           </div>
         </div>
@@ -140,7 +163,11 @@ export default function Timeline({ keyframes, duration, fps, time, selected, t, 
             {ruler.ticks.map((tk) => (
               <div key={tk.t} className="absolute bottom-0" style={{ left: x(tk.t) }}>
                 <div className={cn('w-px', tk.major ? 'h-[9px] bg-ff-mute/70' : 'h-[4px] bg-ff-line')} />
-                {tk.major ? <span className="absolute -top-[13px] left-[3px] whitespace-nowrap font-mono text-[9px] text-ff-mute">{rulerLabel(tk.t)}</span> : null}
+                {tk.major ? (
+                  <span className="absolute -top-[13px] left-[3px] whitespace-nowrap font-mono text-[9px] text-ff-mute">
+                    {rulerLabel(tk.t)}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
@@ -168,10 +195,16 @@ export default function Timeline({ keyframes, duration, fps, time, selected, t, 
                 <div
                   key={`seg-${i}`}
                   className="pointer-events-none absolute top-[12px] h-[10px] border-y border-ff-line/40"
-                  style={{ left: x(a.time), width: Math.max(0, x(k.time) - x(a.time)), background: EASING_COLOR[k.easing] }}
+                  style={{
+                    left: x(a.time),
+                    width: Math.max(0, x(k.time) - x(a.time)),
+                    background: EASING_COLOR[k.easing]
+                  }}
                 >
                   {x(k.time) - x(a.time) > 70 ? (
-                    <span className="absolute inset-0 flex items-center justify-center truncate font-mono text-[8.5px] text-ff-ink/70">{t(`anim.easing.${k.easing}`)}</span>
+                    <span className="absolute inset-0 flex items-center justify-center truncate font-mono text-[8.5px] text-ff-ink/70">
+                      {t(`anim.easing.${k.easing}`)}
+                    </span>
                   ) : null}
                 </div>
               );
@@ -185,7 +218,9 @@ export default function Timeline({ keyframes, duration, fps, time, selected, t, 
                 title={`#${i + 1} · ${k.time.toFixed(3)} s · ${t(`anim.easing.${k.easing}`)}`}
                 className={cn(
                   'absolute top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-ew-resize border outline-none focus-visible:ring-1 focus-visible:ring-ff-ink',
-                  i === selected ? 'z-10 border-ff-ink bg-ff-cyan' : 'border-ff-accent bg-ff-accent/80 hover:bg-ff-accent',
+                  i === selected
+                    ? 'z-10 border-ff-ink bg-ff-cyan'
+                    : 'border-ff-accent bg-ff-accent/80 hover:bg-ff-accent',
                   k.time > duration + 1e-9 && 'opacity-50'
                 )}
                 style={{ left: x(k.time) }}
@@ -198,7 +233,7 @@ export default function Timeline({ keyframes, duration, fps, time, selected, t, 
                 }}
                 onPointerMove={(e) => {
                   const d = dragRef.current;
-                  if (!d || d.pointer !== e.pointerId) return;
+                  if (d?.pointer !== e.pointerId) return;
                   onMove(d.index, timeAt(e.clientX));
                 }}
                 onPointerUp={(e) => {

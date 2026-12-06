@@ -30,7 +30,11 @@ const rad = (d: number) => (d * Math.PI) / 180;
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0]
+];
 export const length = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
 export function normalize(a: Vec3): Vec3 {
   const l = length(a);
@@ -39,7 +43,7 @@ export function normalize(a: Vec3): Vec3 {
 
 /** Wrap an angle in degrees to (-180, 180]. */
 export function wrapDeg(a: number): number {
-  let x = ((a + 180) % 360 + 360) % 360 - 180;
+  let x = ((((a + 180) % 360) + 360) % 360) - 180;
   if (x === -180) x = 180;
   return x;
 }

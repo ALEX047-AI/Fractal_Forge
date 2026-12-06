@@ -1,16 +1,25 @@
 """Mathematical core: known points, symmetries, engine agreement, geometry."""
+
 import math
+import time
 
 import numpy as np
 import pytest
 
-from backend.core import CancelToken, Cancelled, FractalParams, Viewport, compute_field, jit, registry
+from backend.core import Cancelled, CancelToken, FractalParams, Viewport, compute_field, jit, registry
 from backend.core.escape import escape_field, iterate, make_step, mandelbrot_known_interior
-from backend.core.geometric import (cantor_dust_mask, carpet_mask, dragon_points, ifs_histogram, koch_points,
-                                    sierpinski_mask)
+from backend.core.geometric import (
+    cantor_dust_mask,
+    carpet_mask,
+    dragon_points,
+    ifs_histogram,
+    koch_points,
+    sierpinski_mask,
+)
 from backend.core.lyapunov import lyapunov_field
 from backend.core.mandelbulb import Camera, mandelbulb_de, menger_de, render_3d
 from backend.core.newton import newton_field, roots_of_unity
+from backend.errors import FFError, render
 
 
 def point_mandelbrot(c: complex, max_iter=500, radius=2.0):
@@ -41,7 +50,7 @@ def test_cardioid_shortcut_agrees_with_iteration():
     g = vp.complex_grid()
     known = mandelbrot_known_interior(g)
     step, deg, _ = make_step("mandelbrot")
-    _, inside = iterate(np.zeros_like(g[known]), g[known], step, 2000, 2.0, deg, smooth=False)
+    _, inside = iterate(np.zeros_like(g[known]), g[known], step, 2000, 2.0, degree=deg, smooth=False)
     assert known.sum() > 1000
     assert inside.all()
 
@@ -62,7 +71,7 @@ def test_tricorn_conjugation_symmetry():
 def test_julia_c0_is_unit_disc():
     vp = Viewport(0, 0, 3.0, 201, 201)
     g = vp.complex_grid()
-    mu, inside = escape_field("julia", g, 200, 2.0, c_param=0j, smooth=False)
+    _, inside = escape_field("julia", g, 200, 2.0, c_param=0j, smooth=False)
     r = np.abs(g)
     assert inside[r < 0.97].all()
     assert not inside[r > 1.03].any()
@@ -86,11 +95,12 @@ def test_smooth_values_continuous_and_positive():
 
 
 @pytest.mark.skipif(not jit.AVAILABLE, reason="numba not installed")
-@pytest.mark.parametrize("fam", ["mandelbrot", "julia", "multibrot", "multijulia", "tricorn", "phoenix", "burningship",
-                                 "newton", "lyapunov"])
+@pytest.mark.parametrize(
+    "fam", ["mandelbrot", "julia", "multibrot", "multijulia", "tricorn", "phoenix", "burningship", "newton", "lyapunov"]
+)
 def test_jit_agrees_with_numpy_reference(fam):
     spec = registry.get(fam)
-    p = FractalParams(fractal=fam, **{k: v for k, v in spec["view"].items()}, max_iter=120)
+    p = FractalParams(fractal=fam, **spec["view"], max_iter=120)
     a = compute_field(p, 160, 120, use_fast=True)
     b = compute_field(p, 160, 120, use_fast=False)
     assert a.meta["engine"] == "numba" and b.meta["engine"] == "numpy"
@@ -100,9 +110,30 @@ def test_jit_agrees_with_numpy_reference(fam):
     assert np.median(np.abs(a.value[both] - b.value[both])) < 1e-6
 
 
+@pytest.mark.skipif(not jit.AVAILABLE, reason="numba not installed")
+@pytest.mark.parametrize(("fam", "power"), [("multibrot", 2.5), ("multibrot", 5.0), ("multijulia", 3.5)])
+def test_jit_agrees_with_numpy_for_free_degree(fam, power):
+    """Covers both power branches of the kernel (integer unrolling and the polar form)."""
+    p = FractalParams(fractal=fam, center_x=0.0, center_y=0.0, span=3.0, power=power, max_iter=80, smooth=False)
+    a = compute_field(p, 96, 72, use_fast=True)
+    b = compute_field(p, 96, 72, use_fast=False)
+    assert (a.inside != b.inside).mean() < 0.01
+    same = ~a.inside & ~b.inside
+    assert (a.value[same] == b.value[same]).mean() > 0.99  # integer escape steps
+
+
+@pytest.mark.parametrize("fast", [True, False])
+def test_huge_escape_radius_and_degree_keep_smooth_values_finite(fast):
+    """|z|^16 with R = 1e6 reaches ~1e96 and z^16 of that overflows to inf: escaped values must stay finite."""
+    p = FractalParams(fractal="multibrot", center_x=0.0, center_y=0.0, span=3.0, power=16.0, escape_radius=1e6)
+    f = compute_field(p, 64, 48, use_fast=fast)
+    v = f.value[~f.inside]
+    assert v.size and np.isfinite(v).all() and (v >= 0).all()
+
+
 def test_newton_roots_and_basins():
     roots = roots_of_unity(3)
-    assert np.allclose(roots ** 3, 1)
+    assert np.allclose(roots**3, 1)
     g = np.array([1.2 + 0.05j, -0.6 + 0.9j, -0.6 - 0.9j])
     it, root, nc = newton_field(g, 3, 60)
     assert not nc.any()
@@ -151,7 +182,7 @@ def test_sierpinski_area_ratio():
     full = sierpinski_mask(vp, 0).sum()
     for d in (1, 3, 5):
         ratio = sierpinski_mask(vp, d).sum() / full
-        assert ratio == pytest.approx(0.75 ** d, rel=0.03)
+        assert ratio == pytest.approx(0.75**d, rel=0.03)
 
 
 def test_depth_is_limited_by_resolution():
@@ -166,9 +197,9 @@ def test_carpet_and_cantor_area():
 
 
 def test_koch_polyline_geometry():
-    for d in range(0, 5):
+    for d in range(5):
         pts = koch_points(d)
-        assert len(pts) == 3 * 4 ** d + 1
+        assert len(pts) == 3 * 4**d + 1
         assert np.allclose(pts[0], pts[-1])
         perimeter = np.hypot(*np.diff(pts, axis=0).T).sum()
         assert perimeter == pytest.approx(3 * math.sqrt(3) * (4 / 3) ** d, rel=1e-9)
@@ -176,7 +207,7 @@ def test_koch_polyline_geometry():
 
 def test_dragon_endpoints():
     pts = dragon_points(10)
-    assert len(pts) == 2 ** 10 + 1
+    assert len(pts) == 2**10 + 1
     assert np.allclose(pts[0], [0, 0]) and np.allclose(pts[-1], [1, 0])
 
 
@@ -209,26 +240,68 @@ def test_render_3d_small():
     assert 0.05 < stats["hit_fraction"] < 0.9
 
 
+def test_render_3d_zero_light_vector_does_not_produce_nan():
+    img, _ = render_3d("menger", 32, 24, iterations=2, light_dir=(0.0, 0.0, 0.0), max_steps=48)
+    lit, _ = render_3d("menger", 32, 24, iterations=2, max_steps=48)
+    assert np.array_equal(img, lit)  # falls back to the default light
+    with pytest.raises(FFError):
+        render_3d("teapot", 8, 8)
+
+
 def test_cancellation_and_timeout():
     tok = CancelToken()
     tok.cancel()
     with pytest.raises(Cancelled):
         compute_field(FractalParams(fractal="mandelbrot"), 64, 64, tok)
     t2 = CancelToken(timeout_s=1e-9)
-    import time
     t_end = time.monotonic()
     while time.monotonic() <= t_end:  # Windows clock ticks every ~15 ms: make sure the deadline has passed
         pass
     with pytest.raises(Cancelled):
-        compute_field(FractalParams(fractal="lyapunov", center_x=3.4, center_y=3.4, span=1.2), 64, 64, t2,
-                      use_fast=False)
+        compute_field(
+            FractalParams(fractal="lyapunov", center_x=3.4, center_y=3.4, span=1.2), 64, 64, t2, use_fast=False
+        )
 
 
-@pytest.mark.parametrize("bad", [dict(max_iter=0), dict(span=0.0), dict(escape_radius=1.0), dict(power=50.0),
-                                 dict(fractal="nope"), dict(center_x=float("inf"))])
-def test_parameter_validation(bad):
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize(
+    ("bad", "code"),
+    [
+        ({"max_iter": 0}, "max_iter_range"),
+        ({"span": 0.0}, "span_not_positive"),
+        ({"escape_radius": 1.0}, "escape_radius_too_small"),
+        ({"power": 50.0}, "power_range"),
+        ({"fractal": "nope"}, "fractal_unknown"),
+        ({"center_x": float("inf")}, "param_not_finite"),
+        ({"newton_degree": 13, "fractal": "newton"}, "newton_degree_range"),
+        ({"center_x_hp": "0.1"}, "hp_pair_required"),
+    ],
+)
+def test_parameter_validation(bad, code):
+    with pytest.raises(FFError) as e:
         compute_field(FractalParams(**bad), 32, 32)
+    assert e.value.code == code
+    assert isinstance(e.value, ValueError)  # library callers that catch ValueError keep working
+
+
+@pytest.mark.parametrize(
+    "name", ["center_x", "center_y", "span", "rotation", "escape_radius", "power", "c_re", "c_im", "phoenix_re",
+             "phoenix_im", "relax_re", "relax_im"],
+)  # fmt: skip
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_parameters_are_rejected(name, value):
+    with pytest.raises(FFError) as e:
+        compute_field(FractalParams(**{name: value}), 16, 16)
+    assert e.value.code in ("param_not_finite", "span_not_positive")
+    assert e.value.params.get("name", name) == name
+
+
+def test_error_messages_render_in_both_languages():
+    with pytest.raises(FFError) as e:
+        compute_field(FractalParams(max_iter=0), 16, 16)
+    assert render(e.value.code, "ru", e.value.params).startswith("Число итераций должно быть от 1 до")
+    assert render(e.value.code, "en", e.value.params).startswith("The iteration count must be between 1 and")
+    with pytest.raises(FFError):
+        Viewport(0, 0, 1, 10, 10, rotation=float("nan"))
 
 
 def test_every_family_renders():

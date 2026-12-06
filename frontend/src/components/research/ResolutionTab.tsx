@@ -6,7 +6,8 @@ import type { ResearchTarget } from '../../api/types';
 import { useFF } from '../../lib/store';
 import { Button, Chip, EmptyState, Field, NumberInput, Note } from '../ui';
 import { addResolution, type ResolutionResult } from './lib';
-import { ConfigSection, Hint, JobBar, Methodology, SourceField, TargetField, Workspace, useSourceParams, type SourceId } from './parts';
+import { ConfigSection, Hint, JobBar, Methodology, SourceField, TargetField, Workspace } from './parts';
+import { useSourceParams, type SourceId } from './hooks';
 import StudyActions from './StudyActions';
 import { useJob } from './useJob';
 import { ResolutionView } from './views';
@@ -52,8 +53,14 @@ export default function ResolutionTab() {
           {list.map((r) => (
             <Chip key={r} tone="accent">
               {r}
-              <button type="button" aria-label={t('common.remove')} title={t('common.remove')} disabled={list.length <= 1}
-                onClick={() => setList(list.filter((x) => x !== r))} className="text-ff-accent/80 hover:text-ff-err disabled:opacity-40">
+              <button
+                type="button"
+                aria-label={t('common.remove')}
+                title={t('common.remove')}
+                disabled={list.length <= 1}
+                onClick={() => setList(list.filter((x) => x !== r))}
+                className="text-ff-accent/80 hover:text-ff-err disabled:opacity-40"
+              >
                 <X size={10} />
               </button>
             </Chip>
@@ -62,20 +69,48 @@ export default function ResolutionTab() {
         <div className="flex items-end gap-1.5">
           <div className="flex-1">
             <Field label={t('research.res.add')} hint="64–4096">
-              <NumberInput value={draft} onChange={setDraft} min={64} max={4096} integer step={64} ariaLabel={t('research.res.add')} />
+              <NumberInput
+                value={draft}
+                onChange={setDraft}
+                min={64}
+                max={4096}
+                integer
+                step={64}
+                ariaLabel={t('research.res.add')}
+              />
             </Field>
           </div>
-          <Button size="sm" icon={Plus} onClick={add} disabled={!canAdd} title={canAdd ? t('common.add') : t('research.res.addInvalid')}>
+          <Button
+            size="sm"
+            icon={Plus}
+            onClick={add}
+            disabled={!canAdd}
+            title={canAdd ? t('common.add') : t('research.res.addInvalid')}
+          >
             {t('common.add')}
           </Button>
         </div>
         <Hint>{t('research.res.help')}</Hint>
         <Field label={t('research.offsets')} hint="1–8">
-          <NumberInput value={offsets} onChange={setOffsets} min={1} max={8} integer ariaLabel={t('research.offsets')} />
+          <NumberInput
+            value={offsets}
+            onChange={setOffsets}
+            min={1}
+            max={8}
+            integer
+            ariaLabel={t('research.offsets')}
+          />
         </Field>
       </ConfigSection>
       <ConfigSection title={t('research.cfg.run')}>
-        <Button variant="primary" size="md" className="w-full" icon={Play} onClick={run} disabled={job.running || !list.length}>
+        <Button
+          variant="primary"
+          size="md"
+          className="w-full"
+          icon={Play}
+          onClick={run}
+          disabled={job.running || !list.length}
+        >
           {t('research.runStudy')}
         </Button>
         <JobBar job={job.job} running={job.running} error={job.error} onStop={job.stop} />

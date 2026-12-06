@@ -164,8 +164,12 @@ export type Rejection = { name: string; reason: 'type' | 'size' | 'empty' | 'cou
  * Split picked files into accepted and rejected ones (type, size, duplicates, total count).
  * `existing` are already selected files; duplicates are detected by name + size.
  */
-export function acceptFiles<F extends FileLike>(existing: F[], picked: F[], maxFiles = MAX_BATCH_FILES,
-  maxBytes = MAX_FILE_BYTES): { accepted: F[]; rejected: Rejection[] } {
+export function acceptFiles<F extends FileLike>(
+  existing: F[],
+  picked: F[],
+  maxFiles = MAX_BATCH_FILES,
+  maxBytes = MAX_FILE_BYTES
+): { accepted: F[]; rejected: Rejection[] } {
   const accepted: F[] = [];
   const rejected: Rejection[] = [];
   const seen = new Set(existing.map((f) => `${f.name}\u0000${f.size}`));
@@ -200,7 +204,8 @@ export function batchFormFields(p: BatchParams): [string, string][] {
 
 /** Client-side check of the shared parameters; returns an i18n key or null. */
 export function paramsError(p: BatchParams): string | null {
-  if (p.threshold_mode === 'fixed' && (p.threshold === null || !(p.threshold > 0 && p.threshold < 1))) return 'research.batch.err.threshold';
+  if (p.threshold_mode === 'fixed' && (p.threshold === null || !(p.threshold > 0 && p.threshold < 1)))
+    return 'research.batch.err.threshold';
   if (p.fit_min && p.fit_max && p.fit_min >= p.fit_max) return 'research.fit.order';
   return null;
 }
@@ -216,22 +221,31 @@ export function toggleSelection(sel: string[], id: string, max = 8): string[] {
 
 /** Successful rows only, in their original order. */
 export function okRows(rows: BatchRow[]): (BatchRow & { dimension: number; rows: BoxRow[] })[] {
-  return rows.filter((r): r is BatchRow & { dimension: number; rows: BoxRow[] } =>
-    r.error === null && typeof r.dimension === 'number' && Array.isArray(r.rows));
+  return rows.filter(
+    (r): r is BatchRow & { dimension: number; rows: BoxRow[] } =>
+      r.error === null && typeof r.dimension === 'number' && Array.isArray(r.rows)
+  );
 }
 
 /** Distinct warnings with the number of images that reported each one (most frequent first). */
 export function warningCounts(rows: BatchRow[]): { text: string; count: number }[] {
   const m = new Map<string, number>();
-  for (const r of rows) for (const w of new Set(r.warnings || [])) m.set(w, (m.get(w) || 0) + 1);
-  return [...m.entries()].map(([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count || a.text.localeCompare(b.text));
+  for (const r of rows) for (const w of new Set(r.warnings)) m.set(w, (m.get(w) || 0) + 1);
+  return [...m.entries()]
+    .map(([text, count]) => ({ text, count }))
+    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text));
 }
 
 /** Short human description of the shared parameters (for tables). */
-export function describeParams(p: BatchParams, labels: { otsu: string; fixed: string; inv: string; set: string; boundary: string; auto: string }): string {
+export function describeParams(
+  p: BatchParams,
+  labels: { otsu: string; fixed: string; inv: string; set: string; boundary: string; auto: string }
+): string {
   const thr = p.threshold_mode === 'otsu' ? labels.otsu : `${labels.fixed} ${p.threshold}`;
   const fit = p.fit_min || p.fit_max ? `${p.fit_min ?? '…'}–${p.fit_max ?? '…'} px` : labels.auto;
-  return [thr, p.invert ? labels.inv : null, p.target === 'boundary' ? labels.boundary : labels.set, fit].filter(Boolean).join(' · ');
+  return [thr, p.invert ? labels.inv : null, p.target === 'boundary' ? labels.boundary : labels.set, fit]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export interface Series {
@@ -252,19 +266,34 @@ export function compareSeries(studies: CompareStudy[], mode: 'pooled' | 'images'
   studies.forEach((s, i) => {
     const color = colors[i % colors.length];
     if (mode === 'pooled') {
-      if (s.pooled && s.pooled.rows.length) {
-        out.push({ key: s.id, label: `${i + 1}. ${s.name}`, color, rows: s.pooled.rows, dimension: s.pooled.dimension ?? undefined,
-          intercept: s.pooled.intercept ?? undefined });
+      if (s.pooled?.rows.length) {
+        out.push({
+          key: s.id,
+          label: `${i + 1}. ${s.name}`,
+          color,
+          rows: s.pooled.rows,
+          dimension: s.pooled.dimension ?? undefined,
+          intercept: s.pooled.intercept ?? undefined
+        });
       }
     } else {
-      s.images.forEach((im) => out.push({ key: `${s.id}:${im.index}`, label: `${i + 1}. ${s.name} · ${im.index + 1}. ${im.label}`, color, rows: im.rows,
-        dimension: im.dimension, intercept: im.intercept }));
+      s.images.forEach((im) =>
+        out.push({
+          key: `${s.id}:${im.index}`,
+          label: `${i + 1}. ${s.name} · ${im.index + 1}. ${im.label}`,
+          color,
+          rows: im.rows,
+          dimension: im.dimension,
+          intercept: im.intercept
+        })
+      );
     }
   });
   return out;
 }
 
 export function isBatchResult(r: unknown): r is BatchResult {
-  const x = r as BatchResult | null;
-  return !!x && x.kind === 'batch' && Array.isArray(x.rows) && typeof x.batch_id === 'string';
+  if (typeof r !== 'object' || r === null) return false;
+  const x = r as Partial<BatchResult>;
+  return x.kind === 'batch' && Array.isArray(x.rows) && typeof x.batch_id === 'string';
 }

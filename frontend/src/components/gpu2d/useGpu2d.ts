@@ -3,6 +3,7 @@
  * draws the latest parameters once per animation frame and falls back to the
  * server on any failure (no WebGL, compile/link error, lost context, LUT fetch).
  */
+import { errorText } from '../../api/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColorParams, FractalParams } from '../../api/types';
 import { buildUniforms, chooseEngine, type ComputeMode, type EngineChoice } from './engine';
@@ -94,8 +95,8 @@ export function useGpu2d({ mode, params, color, width, height, supersample, onFr
           else cb.current.onFrame?.(ms, { ...info.current, api: r.api, gpu: r.gpu });
         });
       })
-      .catch((e) => {
-        if (!cancelled) fail(`LUT: ${String((e as Error)?.message || e)}`);
+      .catch((e: unknown) => {
+        if (!cancelled) fail(`LUT: ${errorText(e)}`);
       });
     return () => {
       cancelled = true;

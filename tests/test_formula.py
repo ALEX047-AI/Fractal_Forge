@@ -1,23 +1,29 @@
 """Formula Engine: safe parsing, error reporting, evaluation correctness."""
+
 import numpy as np
 import pytest
 
 from backend.core import FractalParams, Viewport, compute_field
 from backend.core.escape import escape_field
+from backend.errors import render
 from backend.formula import FormulaError, analyze, formula_field, parse, to_text
+from backend.formula.interpreter import compile_node
 from backend.formula.parser import degree_in_z
 
 
-@pytest.mark.parametrize("src,canonical", [
-    ("z^2 + c", "z^2 + c"),
-    ("z**2+c", "z^2 + c"),
-    ("z_{n+1} = z² + c", "z^2 + c"),
-    ("2i*z + c", "2i*z + c"),
-    ("-z^2", "-z^2"),
-    ("(z+1)*(z-1)", "(z + 1)*(z - 1)"),
-    ("sin(z)/cos(z) + c", "sin(z)/cos(z) + c"),
-    ("pow(z, 3) + c", "pow(z, 3) + c"),
-])
+@pytest.mark.parametrize(
+    "src,canonical",
+    [
+        ("z^2 + c", "z^2 + c"),
+        ("z**2+c", "z^2 + c"),
+        ("z_{n+1} = z² + c", "z^2 + c"),
+        ("2i*z + c", "2i*z + c"),
+        ("-z^2", "-z^2"),
+        ("(z+1)*(z-1)", "(z + 1)*(z - 1)"),
+        ("sin(z)/cos(z) + c", "sin(z)/cos(z) + c"),
+        ("pow(z, 3) + c", "pow(z, 3) + c"),
+    ],
+)
 def test_parse_and_canonical(src, canonical):
     assert to_text(parse(src)) == canonical
     assert to_text(parse(to_text(parse(src)))) == canonical
@@ -25,31 +31,44 @@ def test_parse_and_canonical(src, canonical):
 
 def test_power_is_right_associative_and_binds_tighter_than_unary_minus():
     n = parse("2^3^2")
-    v = analyze("2^3^2")
-    assert v["ok"]
-    z = np.array([0j])
-    f, _, _ = formula_field("z*0 + 2^3^2", z, "julia", max_iter=1, escape_radius=1e9)
+    assert analyze("2^3^2")["ok"]
     assert to_text(n) == "2^3^2"
+    assert compile_node(n)({}) == 512  # 2^(3^2), not (2^3)^2 = 64
+    assert compile_node(parse("-2^2"))({}) == -4  # -(2^2)
 
 
-@pytest.mark.parametrize("src,msg,pos", [
-    ("z^2 + ", "конец", 5),  # position in the normalised text "z^2 +"
-    ("z^2 + c)", "Лишний", 7),
-    ("foo(z)", "функция", 0),
-    ("z^2 + q", "переменная", 6),
-    ("z $ 2", "символ", 2),
-    ("sin z", "(", 0),
-    ("pow(z)", "аргументов", 0),
-])
-def test_errors_have_messages_and_positions(src, msg, pos):
+@pytest.mark.parametrize(
+    ("src", "code", "pos"),
+    [
+        ("z^2 + ", "formula_unexpected_end", 5),  # position in the normalised text "z^2 +"
+        ("z^2 + c)", "formula_trailing", 7),
+        ("foo(z)", "formula_unknown_function", 0),
+        ("z^2 + q", "formula_unknown_variable", 6),
+        ("z $ 2", "formula_bad_char", 2),
+        ("sin z", "formula_paren_expected", 0),
+        ("pow(z)", "formula_arg_count", 0),
+        ("(z + c", "formula_expected_at_end", 6),
+    ],
+)
+def test_errors_have_codes_messages_and_positions(src, code, pos):
     with pytest.raises(FormulaError) as e:
         parse(src)
-    assert msg in e.value.message
+    assert e.value.code == code
+    assert e.value.message  # localised text (Russian by default)
     assert e.value.position == pos
 
 
-@pytest.mark.parametrize("src", ["__import__('os').system('x')", "().__class__", "lambda: 1", "z.real", "open('x')",
-                                 "eval('1')", "z; c", "[z]"])
+def test_formula_error_text_in_both_languages():
+    with pytest.raises(FormulaError) as e:
+        parse("z $ 2")
+    assert render(e.value.code, "ru", e.value.params) == "Недопустимый символ «$»"
+    assert render(e.value.code, "en", e.value.params) == "Invalid character “$”"
+
+
+@pytest.mark.parametrize(
+    "src",
+    ["__import__('os').system('x')", "().__class__", "lambda: 1", "z.real", "open('x')", "eval('1')", "z; c", "[z]"],
+)
 def test_code_injection_is_rejected(src):
     with pytest.raises(FormulaError):
         parse(src)
@@ -77,7 +96,10 @@ def test_degree_detection():
     assert degree_in_z(parse("z*z*z*z + z + c")) == 4
     assert degree_in_z(parse("sin(z) + c")) is None
     assert degree_in_z(parse("c*z*(1-z)")) == 2
-    assert "линейна" in " ".join(analyze("2*z + c")["warnings"])
+    linear = analyze("2*z + c")
+    assert linear["warning_codes"] == ["formula_warn_linear"] and linear["warnings"][0].startswith("Формула линейна")
+    assert analyze("2*z + c", lang="en")["warnings"][0].startswith("The formula is linear in z")
+    assert analyze("c^2")["warning_codes"] == ["formula_warn_no_z"]
 
 
 def test_formula_matches_builtin_mandelbrot():
@@ -100,13 +122,19 @@ def test_formula_julia_matches_builtin_julia():
 
 def test_formula_overflow_is_handled():
     vp = Viewport(0, 0, 6.0, 64, 64)
-    mu, inside, info = formula_field("exp(z) + c", vp.complex_grid(), "mandelbrot", 100, 50.0)
+    mu, inside, _ = formula_field("exp(z) + c", vp.complex_grid(), "mandelbrot", 100, 50.0)
     assert np.isfinite(mu[~inside]).all()
 
 
 def test_formula_through_compute_field():
-    p = FractalParams(fractal="formula", formula="z^2 + a*conj(z) + c", formula_params={"a": [0.25, 0.0]},
-                      center_x=-0.5, span=3.4, max_iter=80)
+    p = FractalParams(
+        fractal="formula",
+        formula="z^2 + a*conj(z) + c",
+        formula_params={"a": [0.25, 0.0]},
+        center_x=-0.5,
+        span=3.4,
+        max_iter=80,
+    )
     f = compute_field(p, 80, 60)
     assert f.meta["formula"]["canonical"] == "z^2 + a*conj(z) + c"
     assert 0 < f.inside.mean() < 1
@@ -128,6 +156,8 @@ def test_example_library_is_valid_documented_and_non_degenerate():
         v = e["view"]
         g = Viewport(v["center_x"], v["center_y"], v["span"], 48, 36).complex_grid()
         c = complex(*e["c"]) if "c" in e else 0j
-        mu, inside, _ = formula_field(e["formula"], g, e["mode"], 120, e.get("escape_radius", 4.0), c, params)
+        mu, inside, _ = formula_field(
+            e["formula"], g, e["mode"], 120, e.get("escape_radius", 4.0), c_param=c, params=params
+        )
         out = mu[~inside]
         assert inside.mean() < 0.999 and out.size and np.nanstd(out) > 0.5, e["id"]

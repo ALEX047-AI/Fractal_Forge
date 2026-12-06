@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FALLBACK_RESERVED, editDistance, engineLabel, filterExamples, groupExamples, implicitMultiplicationFix, normalizeWithMap, paramNameError,
-  replaceIdentifierAt, serverMessage, sourceIndex, suggestNames, suggestView, tokenize, unknownFunction, unknownVariable
+  FALLBACK_RESERVED,
+  editDistance,
+  engineLabel,
+  filterExamples,
+  groupExamples,
+  implicitMultiplicationFix,
+  normalizeWithMap,
+  paramNameError,
+  replaceIdentifierAt,
+  sourceIndex,
+  suggestNames,
+  suggestView,
+  tokenize,
+  unknownName
 } from './formulaText';
 
 describe('normalizeWithMap', () => {
@@ -43,8 +55,25 @@ describe('sourceIndex', () => {
 
 describe('tokenize', () => {
   it('classifies tokens for display only', () => {
-    const toks = tokenize('z^2 + a*sin(z) + 2.5i + pi', ['sin'], ['pi', 'i'], ['z', 'c'], ['a']).filter((x) => x.kind !== 'space');
-    expect(toks.map((x) => x.kind)).toEqual(['var', 'op', 'num', 'op', 'param', 'op', 'fn', 'paren', 'var', 'paren', 'op', 'num', 'op', 'const']);
+    const toks = tokenize('z^2 + a*sin(z) + 2.5i + pi', ['sin'], ['pi', 'i'], ['z', 'c'], ['a']).filter(
+      (x) => x.kind !== 'space'
+    );
+    expect(toks.map((x) => x.kind)).toEqual([
+      'var',
+      'op',
+      'num',
+      'op',
+      'param',
+      'op',
+      'fn',
+      'paren',
+      'var',
+      'paren',
+      'op',
+      'num',
+      'op',
+      'const'
+    ]);
     expect(toks.map((x) => x.text).join('')).toBe('z^2+a*sin(z)+2.5i+pi');
   });
 });
@@ -60,21 +89,35 @@ describe('paramNameError', () => {
     expect(paramNameError('sin', [], FALLBACK_RESERVED)).toBe('flab.param.errReserved');
     expect(paramNameError('z', [], FALLBACK_RESERVED)).toBe('flab.param.errReserved');
     expect(paramNameError('a', ['a'], FALLBACK_RESERVED)).toBe('flab.param.errDuplicate');
-    expect(paramNameError('q', ['a', 'b', 'd', 'f', 'g', 'h', 'j', 'k'], FALLBACK_RESERVED)).toBe('flab.param.errLimit');
+    expect(paramNameError('q', ['a', 'b', 'd', 'f', 'g', 'h', 'j', 'k'], FALLBACK_RESERVED)).toBe(
+      'flab.param.errLimit'
+    );
   });
 });
 
-describe('server messages', () => {
-  const t = (key: string, vars?: Record<string, string | number>) => `${key}:${JSON.stringify(vars || {})}`;
-  it('maps known Russian messages to i18n keys', () => {
-    expect(serverMessage('Неизвестная функция «foo»', t)).toBe('flab.srv.unknownFn:{"a":"foo"}');
-    expect(serverMessage('Функция «pow» принимает аргументов: 2', t)).toBe('flab.srv.arity:{"a":"pow","n":"2"}');
-    expect(serverMessage('Ожидается «)», найдено «конец»', t)).toBe('flab.srv.expected:{"a":")","b":"конец"}');
-    expect(serverMessage('something else', t)).toBe('something else');
+describe('unknown names in server errors', () => {
+  // The server localises the text; the client relies only on the code, params and position.
+  const err = (code: string, position: number | null, params?: Record<string, unknown>) => ({
+    ok: false,
+    error: 'localised text',
+    code,
+    position,
+    params
   });
-  it('extracts unknown variable names', () => {
-    expect(unknownVariable('Неизвестная переменная «a»')).toBe('a');
-    expect(unknownVariable('Пустая формула')).toBeNull();
+  it('takes the name from params when present', () => {
+    expect(unknownName(err('formula_unknown_variable', 0, { name: 'a' }), 'a*z', 'formula_unknown_variable')).toBe('a');
+  });
+  it('reads the identifier at the error position otherwise', () => {
+    expect(unknownName(err('formula_unknown_function', 0), 'sine(z) + c', 'formula_unknown_function')).toBe('sine');
+    // the position refers to the normalised text 'z^2 + q'
+    expect(unknownName(err('formula_unknown_variable', 6), 'z² + q', 'formula_unknown_variable')).toBe('q');
+  });
+  it('ignores other codes, valid analyses and missing positions', () => {
+    expect(unknownName(err('formula_empty', 0), '', 'formula_unknown_variable')).toBeNull();
+    expect(unknownName(err('formula_unknown_variable', 0), 'q', 'formula_unknown_function')).toBeNull();
+    expect(unknownName({ ok: true }, 'z', 'formula_unknown_variable')).toBeNull();
+    expect(unknownName(null, 'z', 'formula_unknown_variable')).toBeNull();
+    expect(unknownName(err('formula_unknown_variable', null), 'q', 'formula_unknown_variable')).toBeNull();
   });
 });
 
@@ -88,11 +131,6 @@ describe('suggestView', () => {
 
 describe('diagnostics helpers', () => {
   const fns = FALLBACK_RESERVED.slice(0, 16);
-  it('extracts unknown function names from server errors', () => {
-    expect(unknownFunction('Неизвестная функция «sine»')).toBe('sine');
-    expect(unknownFunction('Неизвестная переменная «q»')).toBeNull();
-    expect(unknownFunction(null)).toBeNull();
-  });
   it('computes edit distance with transpositions', () => {
     expect(editDistance('sin', 'sin')).toBe(0);
     expect(editDistance('sni', 'sin')).toBe(1);
@@ -135,7 +173,13 @@ describe('diagnostics helpers', () => {
 describe('library helpers', () => {
   const ex = [
     { id: 'a', formula: 'exp(z) + c', name: ['Экспонента', 'Exponential'] as [string, string], family: 'exotic' },
-    { id: 'b', formula: 'z^2 + c', name: ['Квадратичная', 'Quadratic'] as [string, string], family: 'classic', description: ['Множество', 'The set'] as [string, string] },
+    {
+      id: 'b',
+      formula: 'z^2 + c',
+      name: ['Квадратичная', 'Quadratic'] as [string, string],
+      family: 'classic',
+      description: ['Множество', 'The set'] as [string, string]
+    },
     { id: 'c', formula: 'z^3 + c', name: ['Кубическая', 'Cubic'] as [string, string], family: 'classic' },
     { id: 'd', formula: 'z', name: ['?', '?'] as [string, string], family: 'mystery' },
     { id: 'e', formula: 'z', name: ['!', '!'] as [string, string] }
@@ -153,7 +197,12 @@ describe('library helpers', () => {
     expect(filterExamples(ex, 'z^').map((x) => x.id)).toEqual(['b', 'c']);
   });
   it('prefers a view supplied by the server', () => {
-    expect(suggestView('mandelbrot', 'quadratic', { center_x: 1, center_y: 2, span: 3 })).toEqual({ center_x: 1, center_y: 2, span: 3, rotation: 0 });
+    expect(suggestView('mandelbrot', 'quadratic', { center_x: 1, center_y: 2, span: 3 })).toEqual({
+      center_x: 1,
+      center_y: 2,
+      span: 3,
+      rotation: 0
+    });
     expect(suggestView('mandelbrot', 'quadratic', { center_x: 1, center_y: 2, span: -3 }).span).toBe(3.4);
   });
 });

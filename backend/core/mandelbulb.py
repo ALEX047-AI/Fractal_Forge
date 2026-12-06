@@ -13,6 +13,7 @@ The browser renders these surfaces with a WebGL ray marcher; this module is the
 reference implementation used for tests and as a CPU fallback when WebGL is not
 available.  Both use the same formulas.
 """
+
 from __future__ import annotations
 
 import math
@@ -20,11 +21,19 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..errors import FFError
 from .cancel import NEVER, CancelToken
 
+SHAPES = ("mandelbulb", "menger")
+#: deeper Menger levels are below the CPU renderer's resolution and only cost time
+MENGER_MAX_LEVEL = 7
+DEFAULT_LIGHT = (0.6, 0.8, 0.4)
+BACKGROUND_RGB = (0.03, 0.04, 0.07)
 
-def mandelbulb_de(p: np.ndarray, power: float = 8.0, iterations: int = 10,
-                  bailout: float = 2.0) -> tuple[np.ndarray, np.ndarray]:
+
+def mandelbulb_de(
+    p: np.ndarray, power: float = 8.0, iterations: int = 10, bailout: float = 2.0
+) -> tuple[np.ndarray, np.ndarray]:
     """Distance estimate and smooth iteration value for points ``p`` (N, 3)."""
     x, y, z = p[:, 0].copy(), p[:, 1].copy(), p[:, 2].copy()
     cx, cy, cz = p[:, 0], p[:, 1], p[:, 2]
@@ -43,7 +52,7 @@ def mandelbulb_de(p: np.ndarray, power: float = 8.0, iterations: int = 10,
             theta = np.arccos(np.clip(z / rs, -1, 1)) * power
             phi = np.arctan2(y, x) * power
             dr = np.where(active, power * rs ** (power - 1) * dr + 1.0, dr)
-            zr = rs ** power
+            zr = rs**power
             nx = zr * np.sin(theta) * np.cos(phi) + cx
             ny = zr * np.sin(theta) * np.sin(phi) + cy
             nz = zr * np.cos(theta) + cz
@@ -58,6 +67,7 @@ def mandelbulb_de(p: np.ndarray, power: float = 8.0, iterations: int = 10,
 
 def menger_de(p: np.ndarray, iterations: int = 5) -> tuple[np.ndarray, np.ndarray]:
     """Exact-ish distance to the Menger sponge in the cube [-1, 1]^3."""
+
     def box(q, b):
         d = np.abs(q) - b
         outside = np.linalg.norm(np.maximum(d, 0.0), axis=1)
@@ -82,16 +92,17 @@ def menger_de(p: np.ndarray, iterations: int = 5) -> tuple[np.ndarray, np.ndarra
 
 @dataclass
 class Camera:
-    yaw: float = 30.0      # degrees around the vertical axis
-    pitch: float = 20.0    # degrees above the horizon
+    """Orbit camera looking at the origin."""
+
+    yaw: float = 30.0  # degrees around the vertical axis
+    pitch: float = 20.0  # degrees above the horizon
     distance: float = 3.0
     fov: float = 45.0
 
 
 def _camera_rays(cam: Camera, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
     yaw, pitch = math.radians(cam.yaw), math.radians(cam.pitch)
-    eye = cam.distance * np.array([math.cos(pitch) * math.sin(yaw), math.sin(pitch),
-                                   math.cos(pitch) * math.cos(yaw)])
+    eye = cam.distance * np.array([math.cos(pitch) * math.sin(yaw), math.sin(pitch), math.cos(pitch) * math.cos(yaw)])
     forward = -eye / np.linalg.norm(eye)
     right = np.cross(forward, [0.0, 1.0, 0.0])
     if np.linalg.norm(right) < 1e-9:
@@ -107,22 +118,38 @@ def _camera_rays(cam: Camera, width: int, height: int) -> tuple[np.ndarray, np.n
     return eye, dirs.reshape(-1, 3)
 
 
-def render_3d(shape: str = "mandelbulb", width: int = 320, height: int = 240, power: float = 8.0,
-              iterations: int = 10, cam: Camera | None = None, max_steps: int = 160,
-              epsilon: float = 1e-3, light_dir=(0.6, 0.8, 0.4), base_rgb=(0.85, 0.65, 0.35),
-              palette_lut: np.ndarray | None = None, ambient: float = 0.25,
-              token: CancelToken = NEVER) -> tuple[np.ndarray, dict]:
-    """CPU sphere tracing. Returns (H, W, 3) uint8 image and stats."""
+def render_3d(
+    shape: str = "mandelbulb",
+    width: int = 320,
+    height: int = 240,
+    *,
+    power: float = 8.0,
+    iterations: int = 10,
+    cam: Camera | None = None,
+    max_steps: int = 160,
+    epsilon: float = 1e-3,
+    light_dir: tuple[float, float, float] = DEFAULT_LIGHT,
+    base_rgb: tuple[float, float, float] = (0.85, 0.65, 0.35),
+    palette_lut: np.ndarray | None = None,
+    ambient: float = 0.25,
+    token: CancelToken = NEVER,
+) -> tuple[np.ndarray, dict]:
+    """CPU sphere tracing of ``shape``; returns an (H, W, 3) uint8 image and stats.
+
+    A ray stops when the distance estimate falls below ``epsilon`` (relative to
+    the travelled distance) or after ``max_steps``; the step count doubles as a
+    cheap ambient-occlusion term.  ``palette_lut`` colours hits by orbit trap.
+    """
+    if shape not in SHAPES:
+        raise FFError("shape3d_unknown", shape=shape)
     cam = cam or Camera()
     eye, dirs = _camera_rays(cam, width, height)
     n = len(dirs)
 
-    def de(points):
+    def de(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         if shape == "mandelbulb":
             return mandelbulb_de(points, power, iterations)
-        if shape == "menger":
-            return menger_de(points, max(1, min(7, iterations)))
-        raise ValueError(f"Неизвестная 3D-форма: {shape}")
+        return menger_de(points, max(1, min(MENGER_MAX_LEVEL, iterations)))
 
     t = np.zeros(n)
     hit = np.zeros(n, dtype=bool)
@@ -146,10 +173,8 @@ def render_3d(shape: str = "mandelbulb", width: int = 320, height: int = 240, po
             token.check()
             token.progress(step / max_steps)
 
-    img = np.zeros((n, 3))
-    # background gradient
-    bg = np.array([0.03, 0.04, 0.07])
-    img[:] = bg
+    img = np.empty((n, 3))
+    img[:] = BACKGROUND_RGB
     if hit.any():
         hp = eye + dirs[hit] * t[hit, None]
         e = 1e-3 * np.maximum(t[hit], 1.0)[:, None]
@@ -162,6 +187,8 @@ def render_3d(shape: str = "mandelbulb", width: int = 320, height: int = 240, po
         normal = np.stack([nx, ny, nz], axis=1)
         normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
         L = np.asarray(light_dir, dtype=float)
+        if not np.linalg.norm(L) > 1e-12:  # a zero (or NaN) light vector would make every pixel NaN
+            L = np.asarray(DEFAULT_LIGHT, dtype=float)
         L /= np.linalg.norm(L)
         diff = np.clip(normal @ L, 0, 1)
         ao = 1.0 - np.clip(steps_taken[hit] / max_steps, 0, 1) ** 0.6

@@ -1,26 +1,29 @@
 """Result of a fractal computation, independent of colouring."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 
 # Field kinds
-ESCAPE = "escape"      # value = smooth (or integer) escape iteration; inside = bounded orbit
-NEWTON = "newton"      # value = iterations to converge; extra = root index; inside = not converged
-DENSITY = "density"    # value = log(1 + hits); inside = hit at least once (IFS / chaos game)
-MASK = "mask"          # value = 0/1 or a gradient coordinate; inside = point of the set
+ESCAPE = "escape"  # value = smooth (or integer) escape iteration; inside = bounded orbit
+NEWTON = "newton"  # value = iterations to converge; extra = root index; inside = not converged
+DENSITY = "density"  # value = log(1 + hits); inside = hit at least once (IFS / chaos game)
+MASK = "mask"  # value = 0/1 or a gradient coordinate; inside = point of the set
 LYAPUNOV = "lyapunov"  # value = Lyapunov exponent; inside = exponent >= 0 (chaotic)
 
 
 @dataclass
 class Field:
+    """Raw result of one computation: ``value`` and ``inside`` are (H, W); ``kind`` says how to read them."""
+
     kind: str
-    value: np.ndarray            # float32 (H, W)
-    inside: np.ndarray           # bool (H, W)
+    value: np.ndarray  # float32 (H, W)
+    inside: np.ndarray  # bool (H, W)
     max_iter: int = 0
-    extra: Optional[np.ndarray] = None
+    extra: np.ndarray | None = None
     meta: dict[str, Any] = field(default_factory=dict)
 
     @property

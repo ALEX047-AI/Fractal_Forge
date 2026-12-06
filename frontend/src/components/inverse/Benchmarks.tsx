@@ -17,16 +17,23 @@ function baselineText(b: unknown): string {
 
 function SummaryView({ summary }: { summary: unknown }) {
   const { t } = useFF();
-  if (!summary || typeof summary !== 'object') return <p className="font-mono text-[11px] text-ff-dim">{brief(summary, 600)}</p>;
+  if (!summary || typeof summary !== 'object')
+    return <p className="font-mono text-[11px] text-ff-dim">{brief(summary, 600)}</p>;
   const s = summary as Record<string, unknown>;
   return (
     <div className="space-y-1 text-[11px] text-ff-dim">
-      {typeof s.passed === 'number' ? <div>{t('inverse.bench.passed', { ok: s.passed, n: String(s.total ?? '—') })}</div> : null}
+      {typeof s.passed === 'number' ? (
+        <div>{t('inverse.bench.passed', { ok: s.passed, n: brief(s.total) })}</div>
+      ) : null}
       {typeof s.beats_baseline === 'number' ? (
-        <div>{t('inverse.bench.beats', { k: s.beats_baseline, n: String(s.compared_with_baseline ?? '—') })}</div>
+        <div>{t('inverse.bench.beats', { k: s.beats_baseline, n: brief(s.compared_with_baseline) })}</div>
       ) : null}
       {s.settings ? <div className="font-mono text-[10px] text-ff-mute">{brief(s.settings, 400)}</div> : null}
-      <div className="font-mono text-[10px] text-ff-mute">{[s.engine_version, s.machine, s.python && `Python ${s.python}`].filter(Boolean).join(' · ')}</div>
+      <div className="font-mono text-[10px] text-ff-mute">
+        {[s.engine_version, s.machine, typeof s.python === 'string' ? `Python ${s.python}` : null]
+          .filter((x) => typeof x === 'string' && x)
+          .join(' · ')}
+      </div>
     </div>
   );
 }
@@ -51,15 +58,27 @@ export default function Benchmarks() {
         <Note tone="info">{t('inverse.bench.intro')}</Note>
         {!result ? (
           <section className="border border-ff-line bg-ff-panel">
-            <EmptyState icon={FlaskConical} title={t('inverse.bench.emptyTitle')} description={t('inverse.bench.emptyText')}
-              action={<Button variant="primary" size="sm" icon={Play} onClick={run} disabled={job.running}>{t('inverse.bench.run')}</Button>} />
+            <EmptyState
+              icon={FlaskConical}
+              title={t('inverse.bench.emptyTitle')}
+              description={t('inverse.bench.emptyText')}
+              action={
+                <Button variant="primary" size="sm" icon={Play} onClick={run} disabled={job.running}>
+                  {t('inverse.bench.run')}
+                </Button>
+              }
+            />
           </section>
         ) : (
           <>
             <section className="border border-ff-line bg-ff-panel">
               <header className="flex h-8 items-center justify-between border-b border-ff-line px-2.5">
-                <span className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-ff-mute">{t('inverse.bench.table')}</span>
-                <Chip tone={ok === rows.length ? 'ok' : 'warn'}>{t('inverse.bench.passed', { ok, n: rows.length })}</Chip>
+                <span className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-ff-mute">
+                  {t('inverse.bench.table')}
+                </span>
+                <Chip tone={ok === rows.length ? 'ok' : 'warn'}>
+                  {t('inverse.bench.passed', { ok, n: rows.length })}
+                </Chip>
               </header>
               <div className="ff-scroll overflow-x-auto">
                 <table className="ff-table">
@@ -88,8 +107,15 @@ export default function Benchmarks() {
                         <td className="num whitespace-nowrap">{fmtNum(r.param_error, 4)}</td>
                         <td className="num whitespace-nowrap">{fmtPct(r.iou, 1)}</td>
                         <td>
-                          {r.success ? <Chip tone="ok"><Check size={11} aria-hidden /> {t('common.yes')}</Chip>
-                            : <Chip tone="err"><X size={11} aria-hidden /> {t('common.no')}</Chip>}
+                          {r.success ? (
+                            <Chip tone="ok">
+                              <Check size={11} aria-hidden /> {t('common.yes')}
+                            </Chip>
+                          ) : (
+                            <Chip tone="err">
+                              <X size={11} aria-hidden /> {t('common.no')}
+                            </Chip>
+                          )}
                         </td>
                         <td className="max-w-[220px] text-[10.5px] text-ff-dim">{r.criterion}</td>
                         <td className="num">{r.evaluations}</td>
@@ -103,13 +129,21 @@ export default function Benchmarks() {
             </section>
             {result.summary !== undefined && result.summary !== null ? (
               <section className="border border-ff-line bg-ff-panel p-2.5">
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-ff-mute">{t('inverse.bench.summary')}</div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-ff-mute">
+                  {t('inverse.bench.summary')}
+                </div>
                 <SummaryView summary={result.summary} />
                 {result.criteria && typeof result.criteria === 'object' ? (
                   <>
-                    <div className="mb-0.5 mt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-ff-mute">{t('inverse.bench.criteria')}</div>
+                    <div className="mb-0.5 mt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-ff-mute">
+                      {t('inverse.bench.criteria')}
+                    </div>
                     <ul className="list-disc space-y-0.5 pl-4 text-[10.5px] text-ff-dim">
-                      {Object.entries(result.criteria as Record<string, unknown>).map(([k, v]) => <li key={k}><span className="font-mono text-ff-mute">{k}</span>: {brief(v, 300)}</li>)}
+                      {Object.entries(result.criteria as Record<string, unknown>).map(([k, v]) => (
+                        <li key={k}>
+                          <span className="font-mono text-ff-mute">{k}</span>: {brief(v, 300)}
+                        </li>
+                      ))}
                     </ul>
                   </>
                 ) : null}
@@ -125,7 +159,9 @@ export default function Benchmarks() {
             <Toggle checked={quick} onChange={setQuick} label={t('inverse.bench.quick')} disabled={job.running} />
           </div>
           <Hint>{t('inverse.bench.quickHint')}</Hint>
-          <Button variant="primary" size="md" className="w-full" icon={Play} onClick={run} disabled={job.running}>{t('inverse.bench.run')}</Button>
+          <Button variant="primary" size="md" className="w-full" icon={Play} onClick={run} disabled={job.running}>
+            {t('inverse.bench.run')}
+          </Button>
           <JobBar job={job.job} running={job.running} error={job.error} onStop={job.stop} />
           {job.running && job.job?.message ? <Hint>{job.job.message}</Hint> : null}
         </ConfigSection>

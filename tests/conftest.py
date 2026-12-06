@@ -14,7 +14,8 @@ def client():
 
     from backend.main import app
 
-    with TestClient(app) as c:
+    # Loopback base URL: the server rejects non-loopback Host headers (DNS-rebinding protection).
+    with TestClient(app, base_url="http://127.0.0.1") as c:
         yield c
 
 

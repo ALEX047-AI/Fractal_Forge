@@ -10,8 +10,13 @@ import type { ColorParams, FractalParams } from '../../api/types';
 import { effectivePower, FAMILY_CODE } from './engine';
 
 /** Plane coordinates of sub-sample (col, row) of a (W·ss)×(H·ss) grid — viewport.py `grid()`. */
-export function pixelToPlane(p: Pick<FractalParams, 'center_x' | 'center_y' | 'span' | 'rotation'>, col: number, row: number,
-  width: number, height: number): [number, number] {
+export function pixelToPlane(
+  p: Pick<FractalParams, 'center_x' | 'center_y' | 'span' | 'rotation'>,
+  col: number,
+  row: number,
+  width: number,
+  height: number
+): [number, number] {
   const s = p.span / width;
   let u = (col + 0.5 - width / 2) * s;
   let v = (height / 2 - (row + 0.5)) * s;
@@ -24,7 +29,11 @@ export function pixelToPlane(p: Pick<FractalParams, 'center_x' | 'center_y' | 's
   return [p.center_x + u, p.center_y + v];
 }
 
-export interface EscapeResult { escaped: boolean; iter: number; mu: number }
+export interface EscapeResult {
+  escaped: boolean;
+  iter: number;
+  mu: number;
+}
 
 export function escapeAt(p: FractalParams, x: number, y: number): EscapeResult {
   const fam = FAMILY_CODE[p.fractal] ?? 0;
@@ -37,7 +46,8 @@ export function escapeAt(p: FractalParams, x: number, y: number): EscapeResult {
   if (fam === 0) {
     const xq = x - 0.25;
     const q = xq * xq + y * y;
-    if (q * (q + xq) <= 0.25 * y * y || (x + 1) * (x + 1) + y * y <= 0.0625) return { escaped: false, iter: 0, mu: NaN };
+    if (q * (q + xq) <= 0.25 * y * y || (x + 1) * (x + 1) + y * y <= 0.0625)
+      return { escaped: false, iter: 0, mu: NaN };
   }
   const r2 = p.escape_radius * p.escape_radius;
   const logR = Math.log(p.escape_radius);
@@ -93,8 +103,12 @@ export function escapeAt(p: FractalParams, x: number, y: number): EscapeResult {
 }
 
 /** LUT index of an escaped point (colorize.py `_shape_t` + `_lut_lookup`). */
-export function lutIndex(mu: number, maxIter: number, c: Pick<ColorParams, 'color_mode' | 'color_density' | 'color_offset' | 'contrast' | 'invert'>,
-  lutSize: number): number {
+export function lutIndex(
+  mu: number,
+  maxIter: number,
+  c: Pick<ColorParams, 'color_mode' | 'color_density' | 'color_offset' | 'contrast' | 'invert'>,
+  lutSize: number
+): number {
   let t: number;
   let wrap: boolean;
   if (c.color_mode === 'normalized') {

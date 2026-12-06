@@ -21,6 +21,7 @@ Every number in the output file is produced by an actual run of this module
 (deterministic: fixed seeds).  The results are *numerical estimates on a finite
 raster*, not proofs of any mathematical statement.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,15 +31,20 @@ import math
 import platform
 import sys
 import time
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional
+from typing import Any
 
 import numpy as np
+import PIL
+import scipy
 from PIL import Image
+from scipy.ndimage import median_filter
 
 from .. import ENGINE_VERSION
+from ..errors import FFError
 from .batch import boundary_of
-from .boxcount import box_count_dimension
+from .boxcount import algorithm_info, box_count_dimension
 from .experiments import otsu
 from .references import REFERENCES, reference_mask
 
@@ -50,6 +56,7 @@ BOUNDARY_THEORY = {**THEORY, "square": 1.0}
 
 
 # ------------------------------------------------------------------ image degradations (pure functions)
+
 
 def mask_to_gray(mask: np.ndarray) -> np.ndarray:
     """Dark structure (0.0) on a white background (1.0)."""
@@ -70,7 +77,7 @@ def antialiased_gray(rid: str, n: int, factor: int = 4) -> np.ndarray:
 def thicken(mask: np.ndarray, width: int) -> np.ndarray:
     """Dilate by a ``width × width`` square (width 1 = unchanged)."""
     if width < 1:
-        raise ValueError("Толщина линии должна быть ≥ 1")
+        raise FFError("res_line_width")
     out = mask.copy()
     h, w = mask.shape
     for dy in range(width):
@@ -83,7 +90,7 @@ def thicken(mask: np.ndarray, width: int) -> np.ndarray:
 def jpeg_roundtrip(gray: np.ndarray, quality: int) -> np.ndarray:
     """Encode ``gray`` (0..1) as an 8-bit JPEG with Pillow and decode it back."""
     if not (1 <= quality <= 100):
-        raise ValueError("Качество JPEG: 1–100")
+        raise FFError("res_jpeg_quality")
     img = Image.fromarray(np.clip(np.round(gray * 255), 0, 255).astype(np.uint8), "L")
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=int(quality))
@@ -98,7 +105,7 @@ def add_gaussian_noise(gray: np.ndarray, sigma: float, seed: int) -> np.ndarray:
 def salt_and_pepper(gray: np.ndarray, p: float, seed: int) -> np.ndarray:
     """Set a fraction ``p`` of pixels to 0 or 1 (half each), independently."""
     if not (0 <= p <= 1):
-        raise ValueError("Доля шума должна быть 0–1")
+        raise FFError("res_noise_fraction")
     rng = np.random.default_rng(seed)
     out = gray.copy()
     u = rng.random(gray.shape)
@@ -108,8 +115,6 @@ def salt_and_pepper(gray: np.ndarray, p: float, seed: int) -> np.ndarray:
 
 
 def median3(gray: np.ndarray) -> np.ndarray:
-    from scipy.ndimage import median_filter
-
     return median_filter(gray, size=3, mode="nearest")
 
 
@@ -119,20 +124,29 @@ def changed_fraction(a: np.ndarray, b: np.ndarray) -> float:
 
 # ------------------------------------------------------------------ measurement
 
-def estimate(mask: np.ndarray, fit_min: Optional[int] = 2, fit_max: Optional[int] = None) -> dict[str, Any]:
+
+def estimate(mask: np.ndarray, fit_min: int | None = 2, fit_max: int | None = None) -> dict[str, Any]:
     n = min(mask.shape)
     r = box_count_dimension(mask, fit_min=fit_min, fit_max=fit_max or n // 8)
-    return {"D": r.dimension, "ci_low": r.ci95[0], "ci_high": r.ci95[1], "ci_width": r.ci95[1] - r.ci95[0],
-            "stderr": r.stderr, "r2": r.r_squared, "scales": len(r.fit_sizes),
-            "fit_range": [min(r.fit_sizes), max(r.fit_sizes)]}
+    return {
+        "D": r.dimension,
+        "ci_low": r.ci95[0],
+        "ci_high": r.ci95[1],
+        "ci_width": r.ci95[1] - r.ci95[0],
+        "stderr": r.stderr,
+        "r2": r.r_squared,
+        "scales": len(r.fit_sizes),
+        "fit_range": [min(r.fit_sizes), max(r.fit_sizes)],
+    }
 
 
-def _row(rid: str, est: dict[str, Any], theory: Optional[float] = None, **extra: Any) -> dict[str, Any]:
+def _row(rid: str, est: dict[str, Any], theory: float | None = None, **extra: Any) -> dict[str, Any]:
     th = THEORY[rid] if theory is None else theory
     return {"ref": rid, "theory": th, **extra, **est, "error": est["D"] - th}
 
 
 # ------------------------------------------------------------------ study sections
+
 
 def study_resolution(refs: Iterable[str], sizes: Iterable[int]) -> list[dict[str, Any]]:
     return [_row(rid, estimate(reference_mask(rid, n)), n=n) for rid in refs for n in sizes]
@@ -157,8 +171,18 @@ def study_threshold(refs: Iterable[str], n: int, thresholds: Iterable[float], fa
         for label, thr in [("otsu", t_otsu)] + [("fixed", float(t)) for t in thresholds]:
             m = gray < thr
             if not m.any() or m.all():
-                out.append({"ref": rid, "theory": THEORY[rid], "n": n, "method": label, "threshold": thr,
-                            "D": None, "error": None, "note": "пустая или полная маска"})
+                out.append(
+                    {
+                        "ref": rid,
+                        "theory": THEORY[rid],
+                        "n": n,
+                        "method": label,
+                        "threshold": thr,
+                        "D": None,
+                        "error": None,
+                        "note": "пустая или полная маска",
+                    }
+                )
                 continue
             out.append(_row(rid, estimate(m), n=n, method=label, threshold=thr, fill=float(m.mean())))
     return out
@@ -198,8 +222,14 @@ def _repeat(fn: Callable[[int], tuple[np.ndarray, float]], seeds: Iterable[int])
         thr.append(t)
         fill.append(float(m.mean()))
     a = np.asarray(ds)
-    return {"D": float(a.mean()), "D_std": float(a.std(ddof=1)) if len(a) > 1 else 0.0, "runs": len(a),
-            "D_runs": [float(x) for x in a], "threshold_mean": float(np.mean(thr)), "fill_mean": float(np.mean(fill))}
+    return {
+        "D": float(a.mean()),
+        "D_std": float(a.std(ddof=1)) if len(a) > 1 else 0.0,
+        "runs": len(a),
+        "D_runs": [float(x) for x in a],
+        "threshold_mean": float(np.mean(thr)),
+        "fill_mean": float(np.mean(fill)),
+    }
 
 
 def _binarise(g: np.ndarray, mode: str) -> tuple[np.ndarray, float]:
@@ -207,9 +237,15 @@ def _binarise(g: np.ndarray, mode: str) -> tuple[np.ndarray, float]:
     return g < t, t
 
 
-def study_noise(refs: Iterable[str], n: int, sigmas: Iterable[float], ps: Iterable[float],
-                seeds: Iterable[int] = (1, 2, 3), median_ps: Iterable[float] = (),
-                gauss_modes: Iterable[str] = ("otsu", "0.5")) -> list[dict[str, Any]]:
+def study_noise(  # noqa: PLR0917 - positional rows of the study table
+    refs: Iterable[str],
+    n: int,
+    sigmas: Iterable[float],
+    ps: Iterable[float],
+    seeds: Iterable[int] = (1, 2, 3),
+    median_ps: Iterable[float] = (),
+    gauss_modes: Iterable[str] = ("otsu", "0.5"),
+) -> list[dict[str, Any]]:
     """Gaussian noise (Otsu and fixed threshold 0.5), salt-and-pepper (Otsu), salt-and-pepper + median 3×3."""
     out = []
     seeds = list(seeds)
@@ -218,21 +254,62 @@ def study_noise(refs: Iterable[str], n: int, sigmas: Iterable[float], ps: Iterab
         base = {"ref": rid, "theory": THEORY[rid], "n": n}
         for mode in gauss_modes:
             for s in sigmas:
-                r = _repeat(lambda seed, s=s, mode=mode: _binarise(add_gaussian_noise(gray, s, seed), mode), seeds)
-                out.append({**base, "noise": "gaussian", "level": s, "binarisation": mode, "filter": None, **r,
-                            "error": r["D"] - THEORY[rid]})
+                r = _repeat(
+                    lambda seed, s=s, mode=mode, gray=gray: _binarise(add_gaussian_noise(gray, s, seed), mode), seeds
+                )
+                out.append(
+                    {
+                        **base,
+                        "noise": "gaussian",
+                        "level": s,
+                        "binarisation": mode,
+                        "filter": None,
+                        **r,
+                        "error": r["D"] - THEORY[rid],
+                    }
+                )
         for p in ps:
-            r = _repeat(lambda seed, p=p: _binarise(salt_and_pepper(gray, p, seed), "otsu"), seeds)
-            out.append({**base, "noise": "salt-and-pepper", "level": p, "binarisation": "otsu", "filter": None, **r,
-                        "error": r["D"] - THEORY[rid]})
+            r = _repeat(lambda seed, p=p, gray=gray: _binarise(salt_and_pepper(gray, p, seed), "otsu"), seeds)
+            out.append(
+                {
+                    **base,
+                    "noise": "salt-and-pepper",
+                    "level": p,
+                    "binarisation": "otsu",
+                    "filter": None,
+                    **r,
+                    "error": r["D"] - THEORY[rid],
+                }
+            )
         for p in median_ps:
             try:
-                r = _repeat(lambda seed, p=p: _binarise(median3(salt_and_pepper(gray, p, seed)), "otsu"), seeds)
-                out.append({**base, "noise": "salt-and-pepper", "level": p, "binarisation": "otsu",
-                            "filter": "median 3×3", **r, "error": r["D"] - THEORY[rid]})
+                r = _repeat(
+                    lambda seed, p=p, gray=gray: _binarise(median3(salt_and_pepper(gray, p, seed)), "otsu"), seeds
+                )
+                out.append(
+                    {
+                        **base,
+                        "noise": "salt-and-pepper",
+                        "level": p,
+                        "binarisation": "otsu",
+                        "filter": "median 3×3",
+                        **r,
+                        "error": r["D"] - THEORY[rid],
+                    }
+                )
             except ValueError as exc:  # the filter may erase thin structures completely
-                out.append({**base, "noise": "salt-and-pepper", "level": p, "binarisation": "otsu",
-                            "filter": "median 3×3", "D": None, "error": None, "note": str(exc)})
+                out.append(
+                    {
+                        **base,
+                        "noise": "salt-and-pepper",
+                        "level": p,
+                        "binarisation": "otsu",
+                        "filter": "median 3×3",
+                        "D": None,
+                        "error": None,
+                        "note": str(exc),
+                    }
+                )
     return out
 
 
@@ -248,7 +325,35 @@ def study_uncertainty(refs: Iterable[str], n: int, fit_min: int = 2) -> list[dic
     return out
 
 
-def study_grid_shift(refs: Iterable[str], n: int, shifts: int = 16, margin: int = 64, seed: int = 7) -> list[dict[str, Any]]:
+def study_ci_coverage(refs: Iterable[str], sizes: Iterable[int]) -> list[dict[str, Any]]:
+    """Does the 95 % CI of the default fit (2 … n/8 px) contain the theoretical dimension?
+
+    The CI only describes the scatter of log N(s) around the fitted line; a
+    systematic (finite-raster) bias shifts the whole line, so the interval can
+    be narrow and still miss the true value.  This table makes that visible.
+    """
+    out = []
+    for n in sizes:
+        for rid in refs:
+            est = estimate(reference_mask(rid, n))
+            lo, hi = est["ci_low"], est["ci_high"]
+            theory = THEORY[rid]
+            out.append(
+                _row(
+                    rid,
+                    est,
+                    theory,
+                    n=n,
+                    ci_contains_theory=bool(lo <= theory <= hi),
+                    distance_to_ci=0.0 if lo <= theory <= hi else float(min(abs(theory - lo), abs(theory - hi))),
+                )
+            )
+    return out
+
+
+def study_grid_shift(
+    refs: Iterable[str], n: int, shifts: int = 16, margin: int = 64, seed: int = 7
+) -> list[dict[str, Any]]:
     """Empirical spread of D when the same structure is translated relative to the box grid."""
     out = []
     rng = np.random.default_rng(seed)
@@ -258,17 +363,28 @@ def study_grid_shift(refs: Iterable[str], n: int, shifts: int = 16, margin: int 
         ests = []
         for dy, dx in offs:
             canvas = np.zeros((n + margin, n + margin), bool)
-            canvas[dy: dy + n, dx: dx + n] = m
+            canvas[dy : dy + n, dx : dx + n] = m
             ests.append(estimate(canvas, 2, n // 8))
         d = np.array([e["D"] for e in ests])
         half = np.array([e["ci_width"] / 2 for e in ests])
         canvas = np.zeros((n + margin, n + margin), bool)
         canvas[:n, :n] = m
-        out.append({"ref": rid, "theory": THEORY[rid], "n": n, "shifts": shifts,
-                    "D_aligned": estimate(m, 2, n // 8)["D"], "D_canvas_no_shift": estimate(canvas, 2, n // 8)["D"],
-                    "D_mean": float(d.mean()),
-                    "D_std": float(d.std(ddof=1)), "D_min": float(d.min()), "D_max": float(d.max()),
-                    "mean_ci_half_width": float(half.mean()), "error": float(d.mean() - THEORY[rid])})
+        out.append(
+            {
+                "ref": rid,
+                "theory": THEORY[rid],
+                "n": n,
+                "shifts": shifts,
+                "D_aligned": estimate(m, 2, n // 8)["D"],
+                "D_canvas_no_shift": estimate(canvas, 2, n // 8)["D"],
+                "D_mean": float(d.mean()),
+                "D_std": float(d.std(ddof=1)),
+                "D_min": float(d.min()),
+                "D_max": float(d.max()),
+                "mean_ci_half_width": float(half.mean()),
+                "error": float(d.mean() - THEORY[rid]),
+            }
+        )
     return out
 
 
@@ -279,22 +395,42 @@ FULL = {
     "resolutions": [256, 512, 1024, 2048],
     "fit_n": 1024,
     "fit_ranges": [(1, 256), (1, 128), (2, 256), (2, 128), (2, 64), (2, 32), (4, 128), (8, 128)],
-    "thr_n": 1024, "thresholds": [0.1, 0.25, 0.5, 0.75, 0.9], "aa_factor": 4,
-    "thick_n": 1024, "widths": [1, 2, 3],
-    "jpeg_n": 1024, "qualities": [95, 75, 40],
-    "noise_n": 1024, "sigmas": [0.0, 0.1, 0.2, 0.3, 0.4], "ps": [0.0, 0.0005, 0.001, 0.005, 0.01, 0.05],
-    "median_ps": [0.01, 0.05], "seeds": [1, 2, 3],
-    "unc_n": 2048, "shift_n": 1024, "shifts": 16,
+    "thr_n": 1024,
+    "thresholds": [0.1, 0.25, 0.5, 0.75, 0.9],
+    "aa_factor": 4,
+    "thick_n": 1024,
+    "widths": [1, 2, 3],
+    "jpeg_n": 1024,
+    "qualities": [95, 75, 40],
+    "noise_n": 1024,
+    "sigmas": [0.0, 0.1, 0.2, 0.3, 0.4],
+    "ps": [0.0, 0.0005, 0.001, 0.005, 0.01, 0.05],
+    "median_ps": [0.01, 0.05],
+    "seeds": [1, 2, 3],
+    "unc_n": 2048,
+    "shift_n": 1024,
+    "shifts": 16,
 }
 QUICK = {
     "refs": ["square", "sierpinski", "koch"],
     "resolutions": [128, 256],
-    "fit_n": 256, "fit_ranges": [(1, 64), (2, 32)],
-    "thr_n": 128, "thresholds": [0.5], "aa_factor": 2,
-    "thick_n": 128, "widths": [1, 2],
-    "jpeg_n": 128, "qualities": [75],
-    "noise_n": 128, "sigmas": [0.0, 0.2], "ps": [0.0, 0.01], "median_ps": [0.01], "seeds": [1, 2],
-    "unc_n": 256, "shift_n": 128, "shifts": 3,
+    "fit_n": 256,
+    "fit_ranges": [(1, 64), (2, 32)],
+    "thr_n": 128,
+    "thresholds": [0.5],
+    "aa_factor": 2,
+    "thick_n": 128,
+    "widths": [1, 2],
+    "jpeg_n": 128,
+    "qualities": [75],
+    "noise_n": 128,
+    "sigmas": [0.0, 0.2],
+    "ps": [0.0, 0.01],
+    "median_ps": [0.01],
+    "seeds": [1, 2],
+    "unc_n": 256,
+    "shift_n": 128,
+    "shifts": 3,
 }
 
 
@@ -319,20 +455,35 @@ def run_all(quick: bool = False, log: Callable[[str], None] = lambda s: None) ->
         sections[name] = fn()
         timings[name] = round(time.perf_counter() - t, 2)
         log(f"{name}: {len(sections[name])} rows, {timings[name]} s")
-    import PIL
-    import scipy
-
     return {
-        "schema": SCHEMA, "engine": ENGINE_VERSION, "quick": quick,
+        "schema": SCHEMA,
+        "engine": ENGINE_VERSION,
+        "algorithm": algorithm_info(),
+        "quick": quick,
         "generated_unix": time.time(),
-        "environment": {"python": sys.version.split()[0], "numpy": np.__version__, "pillow": PIL.__version__,
-                        "scipy": scipy.__version__, "platform": platform.platform()},
-        "settings": {k: v for k, v in cfg.items()},
-        "references": [{"id": r["id"], "formula": r["formula"], "theory": THEORY[r["id"]],
-                        "boundary_theory": BOUNDARY_THEORY[r["id"]]} for r in REFERENCES if r["id"] in refs],
+        "environment": {
+            "python": sys.version.split()[0],
+            "numpy": np.__version__,
+            "pillow": PIL.__version__,
+            "scipy": scipy.__version__,
+            "platform": platform.platform(),
+        },
+        "settings": dict(cfg),
+        "references": [
+            {
+                "id": r["id"],
+                "formula": r["formula"],
+                "theory": THEORY[r["id"]],
+                "boundary_theory": BOUNDARY_THEORY[r["id"]],
+            }
+            for r in REFERENCES
+            if r["id"] in refs
+        ],
         "method": "box-counting, OLS log N(s) ~ D log(1/s); default fit 2 … n/8 px; one grid (offsets=1)",
         "disclaimer": "Численные оценки на конечном растре, а не доказательства",
-        "sections": sections, "timings_s": timings, "elapsed_s": round(time.perf_counter() - t0, 2),
+        "sections": sections,
+        "timings_s": timings,
+        "elapsed_s": round(time.perf_counter() - t0, 2),
     }
 
 
@@ -349,11 +500,19 @@ def clean_json(o: Any) -> Any:
     return o
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Numerical audit of the box-counting estimator")
     ap.add_argument("--out", default="docs/data/research_study.json")
     ap.add_argument("--quick", action="store_true", help="small rasters (smoke test)")
+    ap.add_argument("--ci-audit", default=None, help="only the CI coverage table (2 … n/8 px) into this JSON file")
     args = ap.parse_args(argv)
+    if args.ci_audit:
+        rows = study_ci_coverage(REF_IDS, (512, 1024, 2048))
+        doc = {"schema": SCHEMA + "#ci-coverage", "engine": ENGINE_VERSION, "algorithm": algorithm_info(), "rows": rows}
+        Path(args.ci_audit).write_text(json.dumps(clean_json(doc), ensure_ascii=False, indent=1), encoding="utf-8")
+        for r in rows:
+            print(r["ref"], r["n"], round(r["D"], 4), r["ci_contains_theory"], flush=True)
+        return 0
     res = run_all(args.quick, log=lambda s: print(s, flush=True))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

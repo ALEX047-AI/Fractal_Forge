@@ -7,6 +7,7 @@ Convention (documented in docs/MATHEMATICS.md):
 * the imaginary axis points **up** (row 0 is the largest imaginary part);
 * ``rotation`` (degrees) rotates the view counter-clockwise around the centre.
 """
+
 from __future__ import annotations
 
 import math
@@ -14,9 +15,17 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..errors import FFError
+
+#: a pixel must span at least this many float64 ulps of the centre coordinate,
+#: otherwise neighbouring pixels collapse onto the same value (visible blocks)
+PRECISION_GUARD_ULPS = 64
+
 
 @dataclass(frozen=True)
 class Viewport:
+    """A rectangular, optionally rotated window of the complex plane sampled on a pixel raster."""
+
     center_x: float
     center_y: float
     span: float
@@ -26,14 +35,17 @@ class Viewport:
 
     def __post_init__(self) -> None:
         if self.width < 1 or self.height < 1:
-            raise ValueError("Размер изображения должен быть положительным")
+            raise FFError("image_size_not_positive")
         if not (math.isfinite(self.span) and self.span > 0):
-            raise ValueError("Ширина области (span) должна быть конечным положительным числом")
+            raise FFError("span_invalid")
         if not (math.isfinite(self.center_x) and math.isfinite(self.center_y)):
-            raise ValueError("Центр области должен быть конечным")
+            raise FFError("center_not_finite")
+        if not math.isfinite(self.rotation):
+            raise FFError("param_not_finite", name="rotation")
 
     @property
     def pixel_size(self) -> float:
+        """Width of one (square) pixel in plane units."""
         return self.span / self.width
 
     def grid(self, row0: int = 0, row1: int | None = None) -> tuple[np.ndarray, np.ndarray]:
@@ -58,6 +70,7 @@ class Viewport:
         return uu, vv
 
     def complex_grid(self, row0: int = 0, row1: int | None = None) -> np.ndarray:
+        """Pixel centres of rows ``row0:row1`` as complex128 ``x + iy``."""
         x, y = self.grid(row0, row1)
         return x + 1j * y
 
@@ -71,13 +84,14 @@ class Viewport:
         return self.center_x + u, self.center_y + v
 
     def to_pixel(self, x: float, y: float) -> tuple[float, float]:
+        """Inverse of :meth:`to_complex` (works on scalars and arrays)."""
         u, v = x - self.center_x, y - self.center_y
         if self.rotation:
             a = -math.radians(self.rotation)
             u, v = u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
         return u / self.pixel_size + self.width / 2, self.height / 2 - v / self.pixel_size
 
-    def zoom_at(self, px: float, py: float, factor: float) -> "Viewport":
+    def zoom_at(self, px: float, py: float, factor: float) -> Viewport:
         """Zoom by ``factor`` (>1 = closer) keeping the point under (px, py) fixed."""
         x, y = self.to_complex(px, py)
         span = self.span / factor
@@ -88,4 +102,4 @@ class Viewport:
     def precision_ok(self) -> bool:
         """float64 resolves the pixel grid only while pixel_size >> eps * |center|."""
         scale = max(1.0, abs(self.center_x), abs(self.center_y))
-        return self.pixel_size > scale * 2.2e-16 * 64
+        return self.pixel_size > scale * float(np.finfo(np.float64).eps) * PRECISION_GUARD_ULPS
