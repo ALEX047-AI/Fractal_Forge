@@ -9,7 +9,7 @@
 | CPU | 12th Gen Intel Core i5-1235U (10 ядер / 12 потоков), ОЗУ 31,7 ГБ (`Get-CimInstance Win32_Processor`, `Win32_ComputerSystem`) |
 | GPU | Intel UHD Graphics, драйвер 32.0.101.7088 (`Win32_VideoController`) |
 | WebGL | WebGL2, `ANGLE (Intel, Intel(R) UHD Graphics (0x00004628) Direct3D11 vs_5_0 ps_5_0, D3D11)` |
-| Браузер | встроенный браузер Claude desktop, Chromium 156.0.8078.100, devicePixelRatio 1.25 |
+| Браузер | Chromium 156.0.8078.100, devicePixelRatio 1.25 |
 | Сервер | `uvicorn backend.main:app --port 8012`, Python venv, Numba 0.68.1, NumPy 2.5.5 |
 
 ## 1. GPU (WebGL, float32) против сервера (CPU, float64)
