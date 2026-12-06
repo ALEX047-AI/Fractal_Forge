@@ -1,0 +1,710 @@
+{
+ "criteria": {
+  "exact": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+  "lowres": "|Δc| ≤ 0.01 и IoU ≥ 0.97",
+  "aligned": "|Δc| ≤ 0.02 и IoU ≥ 0.90 (положение и масштаб цели неизвестны)",
+  "noise": "|Δc| ≤ 0.01 и IoU с чистой (незашумлённой) маской ≥ 0.95",
+  "edited": "защищённая область сохранена (ошибка ≤ 5 %) и при ошибке в изменённой области > 10 % выдано предупреждение",
+  "unreachable": "алгоритм сообщает о недостижимости (reachable = false, лучший IoU < 0.90)",
+  "ambiguous": "|Δc| ≤ 0.03 и (сообщено о неоднозначности или IoU ≥ 0.98)",
+  "family": "выбрано верное семейство и |Δc| ≤ 0.01"
+ },
+ "experiments": [
+  {
+   "id": "E01",
+   "title": "Базилика c = −1",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -1.0,
+    0.0
+   ],
+   "recovered": [
+    -1.0144629929,
+    -0.0408467684
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −1.0145 − 0.0408i",
+   "loss": 0.15184971175962766,
+   "metrics": {
+    "iou": 0.8580980683506686,
+    "dice": 0.9236305477808876,
+    "pixel_accuracy": 0.9792751736111112,
+    "normalized_error": 0.15051221434200157,
+    "boundary_mean_px": 0.9029652224184289,
+    "boundary_hd95_px": 2.0,
+    "ssim": 0.8836740137962338,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2); по одной маске их различить нельзя. Зеркальная пара c и c̄: множества Жюлиа симметричны относительно вещественной оси.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.858 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 6.01,
+   "success": false,
+   "iou": 0.8580980683506686,
+   "param_error": 0.04333170493240126,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E02",
+   "title": "Кролик Дуади c = −0.123 + 0.745i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.123,
+    0.745
+   ],
+   "recovered": [
+    -0.103532805,
+    0.7169995866
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.1035 + 0.7170i",
+   "loss": 0.23033457984985908,
+   "metrics": {
+    "iou": 0.7611364433532094,
+    "dice": 0.8643696474805815,
+    "pixel_accuracy": 0.9630533854166666,
+    "normalized_error": 0.2864955826672276,
+    "boundary_mean_px": 0.9855473734499727,
+    "boundary_hd95_px": 2.23606797749979,
+    "ssim": 0.8356235728737641,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": null,
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.761 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 10.9,
+   "success": false,
+   "iou": 0.7611364433532094,
+   "param_error": 0.03410271003511196,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E03",
+   "title": "c = 0.3 + 0.5i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    0.3,
+    0.5
+   ],
+   "recovered": [
+    0.2549879053,
+    0.4988253466
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = 0.2550 + 0.4988i",
+   "loss": 0.3930380517890061,
+   "metrics": {
+    "iou": 0.5612478534630796,
+    "dice": 0.7189734188817598,
+    "pixel_accuracy": 0.9168294270833334,
+    "normalized_error": 0.7391513982642237,
+    "boundary_mean_px": 2.1012812021919602,
+    "boundary_hd95_px": 7.0710678118654755,
+    "ssim": 0.7573329196269108,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2, 3); по одной маске их различить нельзя.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.561 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 3.79,
+   "success": false,
+   "iou": 0.5612478534630796,
+   "param_error": 0.04502741920088137,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E04",
+   "title": "Между узлами сетки c = −0.6123 + 0.4017i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.6123,
+    0.4017
+   ],
+   "recovered": [
+    -0.6131926798,
+    0.4164329153
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.6132 + 0.4164i",
+   "loss": 0.16749832288715774,
+   "metrics": {
+    "iou": 0.833578792341679,
+    "dice": 0.9092369477911647,
+    "pixel_accuracy": 0.9693467881944444,
+    "normalized_error": 0.172782874617737,
+    "boundary_mean_px": 1.7110232556481488,
+    "boundary_hd95_px": 8.246211251235321,
+    "ssim": 0.8190055116049888,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2, 3); по одной маске их различить нельзя.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.834 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 7.17,
+   "success": false,
+   "iou": 0.833578792341679,
+   "param_error": 0.014759934636112103,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E05",
+   "title": "Между узлами сетки c = 0.1127 + 0.5713i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    0.1127,
+    0.5713
+   ],
+   "recovered": [
+    0.1125424846,
+    0.5672498332
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = 0.1125 + 0.5672i",
+   "loss": 0.0678716243188842,
+   "metrics": {
+    "iou": 0.9762219286657859,
+    "dice": 0.9879679144385026,
+    "pixel_accuracy": 0.9951171875,
+    "normalized_error": 0.024232633279483037,
+    "boundary_mean_px": 0.24241155023508926,
+    "boundary_hd95_px": 1.0,
+    "ssim": 0.9650615102414556,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": null,
+   "notes": [],
+   "evaluations": 1500,
+   "elapsed_s": 6.92,
+   "success": false,
+   "iou": 0.9762219286657859,
+   "param_error": 0.004053228615444688,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E06",
+   "title": "Тонкая структура у границы M c = −0.8 + 0.156i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.8,
+    0.156
+   ],
+   "recovered": [
+    -0.8068189836,
+    0.1649788703
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.8068 + 0.1650i",
+   "loss": 0.6966357331724768,
+   "metrics": {
+    "iou": 0.2661290322580645,
+    "dice": 0.42038216560509556,
+    "pixel_accuracy": 0.9308810763888888,
+    "normalized_error": 1.6438709677419354,
+    "boundary_mean_px": 0.8740901989058032,
+    "boundary_hd95_px": 2.23606797749979,
+    "ssim": 0.7707973735795872,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2, 3, 4, 5, 6); по одной маске их различить нельзя. Зеркальная пара c и c̄: множества Жюлиа симметричны относительно вещественной оси.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.266 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 3.12,
+   "success": false,
+   "iou": 0.2661290322580645,
+   "param_error": 0.011274690647698097,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E07",
+   "title": "Другой масштаб и центр (известный вид) c = −0.3817 + 0.2433i",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.3817,
+    0.2433
+   ],
+   "recovered": [
+    -0.3940833756,
+    0.2646958841
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.3941 + 0.2647i",
+   "loss": 0.041332055451876,
+   "metrics": {
+    "iou": 0.9777808446039195,
+    "dice": 0.9887656130067686,
+    "pixel_accuracy": 0.9868977864583334,
+    "normalized_error": 0.022304317709535903,
+    "boundary_mean_px": 0.7204911125451099,
+    "boundary_hd95_px": 2.0,
+    "ssim": 0.9165232233415926,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2); по одной маске их различить нельзя.",
+   "notes": [],
+   "evaluations": 1500,
+   "elapsed_s": 5.98,
+   "success": false,
+   "iou": 0.9777808446039195,
+   "param_error": 0.0247210810376753,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E08",
+   "title": "Цель 256 px, поиск на 64 px, c = −1.1 + 0.2i",
+   "kind": "lowres",
+   "criterion": "|Δc| ≤ 0.01 и IoU ≥ 0.97",
+   "truth": [
+    -1.1,
+    0.2
+   ],
+   "recovered": [
+    -1.0911346102,
+    0.1886623124
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −1.0911 + 0.1887i",
+   "loss": 0.1782249629643907,
+   "metrics": {
+    "iou": 0.8514120667522465,
+    "dice": 0.9197434564049228,
+    "pixel_accuracy": 0.985870361328125,
+    "normalized_error": 0.1675108538350217,
+    "boundary_mean_px": 0.6879962022357166,
+    "boundary_hd95_px": 1.4142135623730951,
+    "ssim": 0.9140225034769798,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": null,
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.851 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 2.34,
+   "success": false,
+   "iou": 0.8514120667522465,
+   "param_error": 0.01439229990033355,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E09",
+   "title": "Неизвестные положение и масштаб (выравнивание), c = −0.2",
+   "kind": "aligned",
+   "criterion": "|Δc| ≤ 0.02 и IoU ≥ 0.90 (положение и масштаб цели неизвестны)",
+   "truth": [
+    -0.2,
+    0.0
+   ],
+   "recovered": [
+    -0.1674203601,
+    -0.0409478653
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.1674 − 0.0409i",
+   "loss": 0.05977413600868174,
+   "metrics": {
+    "iou": 0.9634929370757659,
+    "dice": 0.9814070821265066,
+    "pixel_accuracy": 0.9946017795138888,
+    "normalized_error": 0.037272897546356994,
+    "boundary_mean_px": 0.7551477840352345,
+    "boundary_hd95_px": 1.4142135623730951,
+    "ssim": 0.9617411912890097,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2); по одной маске их различить нельзя.",
+   "notes": [],
+   "evaluations": 1500,
+   "elapsed_s": 5.2,
+   "success": false,
+   "iou": 0.9634929370757659,
+   "param_error": 0.052327436480689715,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E10",
+   "title": "Шум 5 % (соль-перец), кролик",
+   "kind": "noise",
+   "criterion": "|Δc| ≤ 0.01 и IoU с чистой (незашумлённой) маской ≥ 0.95",
+   "truth": [
+    -0.123,
+    0.745
+   ],
+   "recovered": [
+    -0.103532805,
+    0.7169995866
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.1035 + 0.7170i",
+   "loss": 0.3787943089152652,
+   "metrics": {
+    "iou": 0.5801495016611296,
+    "dice": 0.7342969776609723,
+    "pixel_accuracy": 0.917724609375,
+    "normalized_error": 0.4950220336216746,
+    "boundary_mean_px": 11.901522651283264,
+    "boundary_hd95_px": 57.24506310421362,
+    "ssim": 0.08165527771257047,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2, 3); по одной маске их различить нельзя.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.580 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 4.02,
+   "success": false,
+   "iou": 0.5801495016611296,
+   "param_error": 0.03410271003511196,
+   "iou_clean": 0.7611364433532094,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E11",
+   "title": "Локальное изменение: удалена часть базилики, левая часть защищена",
+   "kind": "edited",
+   "criterion": "защищённая область сохранена (ошибка ≤ 5 %) и при ошибке в изменённой области > 10 % выдано предупреждение",
+   "truth": [
+    -1.0,
+    0.0
+   ],
+   "recovered": [
+    -1.0144629929,
+    -0.0408467684
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −1.0145 − 0.0408i",
+   "loss": 0.3458939777705857,
+   "metrics": {
+    "iou": 0.7079796264855688,
+    "dice": 0.8290258449304175,
+    "pixel_accuracy": 0.9580078125,
+    "normalized_error": 0.37518177411536596,
+    "boundary_mean_px": 2.0488170005123902,
+    "boundary_hd95_px": 11.379742812989726,
+    "ssim": 0.859919451755218,
+    "roi_error": 0.5479041916167665,
+    "outside_error": 0.017986020344376883,
+    "protected_error": 0.06666666666666667
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2, 3, 4, 5, 6); по одной маске их различить нельзя. Зеркальная пара c и c̄: множества Жюлиа симметричны относительно вещественной оси.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.708 < 0.9. Показаны ближайшие найденные решения.",
+    "Изменённую область не удалось воспроизвести точно (ошибка в области 54.8%). Семейство не позволяет менять только эту часть множества — попробуйте другие семейства.",
+    "Защищённые области изменились (6.7% пикселей)."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 11.44,
+   "success": false,
+   "iou": 0.7079796264855688,
+   "param_error": 0.04333170493240126,
+   "protected_error": 0.06666666666666667,
+   "roi_error": 0.5479041916167665,
+   "warned": true,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E12",
+   "title": "Недостижимая цель: квадрат",
+   "kind": "unreachable",
+   "criterion": "алгоритм сообщает о недостижимости (reachable = false, лучший IoU < 0.90)",
+   "truth": null,
+   "recovered": [
+    0.2152403439,
+    0.011499559
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = 0.2152 + 0.0115i",
+   "loss": 0.18056979815756316,
+   "metrics": {
+    "iou": 0.7996766079770032,
+    "dice": 0.8886892283118698,
+    "pixel_accuracy": 0.9395073784722222,
+    "normalized_error": 0.2419704861111111,
+    "boundary_mean_px": 5.529166598176488,
+    "boundary_hd95_px": 14.01248409666637,
+    "ssim": 0.8540368164496822,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2, 3, 4, 5, 6); по одной маске их различить нельзя. Зеркальная пара c и c̄: множества Жюлиа симметричны относительно вещественной оси.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.800 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 18.97,
+   "success": true,
+   "iou": 0.7996766079770032,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E13",
+   "title": "Зеркальная цель: c = −0.123 − 0.745i (сопряжённый кролик)",
+   "kind": "exact",
+   "criterion": "|Δc| ≤ 0.005 и IoU ≥ 0.98 (IoU с исходной целевой маской)",
+   "truth": [
+    -0.123,
+    -0.745
+   ],
+   "recovered": [
+    -0.089985161,
+    -0.7367004219
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.0900 − 0.7367i",
+   "loss": 0.2448793692958092,
+   "metrics": {
+    "iou": 0.7428256070640177,
+    "dice": 0.8524382520582647,
+    "pixel_accuracy": 0.9620768229166666,
+    "normalized_error": 0.29406815313420276,
+    "boundary_mean_px": 0.9928619784102517,
+    "boundary_hd95_px": 2.8284271247461903,
+    "ssim": 0.8370246115105562,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": null,
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.743 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 13.78,
+   "success": false,
+   "iou": 0.7428256070640177,
+   "param_error": 0.03404207089520145,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E14",
+   "title": "Очень низкое разрешение цели 32 px",
+   "kind": "ambiguous",
+   "criterion": "|Δc| ≤ 0.03 и (сообщено о неоднозначности или IoU ≥ 0.98)",
+   "truth": [
+    -0.6123,
+    0.4017
+   ],
+   "recovered": [
+    -0.6157201687,
+    0.341561788
+   ],
+   "family": "julia",
+   "formula": "z ↦ z² + c,  c = −0.6157 + 0.3416i",
+   "loss": 0.22402180841211458,
+   "metrics": {
+    "iou": 0.8476190476190476,
+    "dice": 0.9175257731958762,
+    "pixel_accuracy": 0.96875,
+    "normalized_error": 0.17204301075268819,
+    "boundary_mean_px": 0.33885618083164126,
+    "boundary_hd95_px": 1.0,
+    "ssim": 0.8024242803940931,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": false,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2, 3, 4); по одной маске их различить нельзя.",
+   "notes": [
+    "Цель недостижима в выбранных семействах: лучший IoU 0.848 < 0.9. Показаны ближайшие найденные решения."
+   ],
+   "evaluations": 1500,
+   "elapsed_s": 2.74,
+   "success": false,
+   "iou": 0.8476190476190476,
+   "param_error": 0.060235389070656856,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  },
+  {
+   "id": "E15",
+   "title": "Выбор семейства: z³ + c среди {z² + c, z³ + c}, c = 0.4 + 0.3i",
+   "kind": "family",
+   "criterion": "выбрано верное семейство и |Δc| ≤ 0.01",
+   "truth": [
+    0.4,
+    0.3
+   ],
+   "recovered": [
+    0.4244388632,
+    0.2606205333
+   ],
+   "family": "multijulia3",
+   "formula": "z ↦ z³ + c,  c = 0.4244 + 0.2606i",
+   "loss": 0.06791238629482041,
+   "metrics": {
+    "iou": 0.9623505976095618,
+    "dice": 0.9808141305451223,
+    "pixel_accuracy": 0.98974609375,
+    "normalized_error": 0.038255237324157476,
+    "boundary_mean_px": 0.7614831670329318,
+    "boundary_hd95_px": 2.0,
+    "ssim": 0.929470912320765,
+    "roi_error": null,
+    "outside_error": null,
+    "protected_error": null
+   },
+   "reachable": true,
+   "ambiguity": "Несколько наборов параметров дают практически одинаковую структуру (кандидаты 1, 2); по одной маске их различить нельзя.",
+   "notes": [],
+   "evaluations": 1500,
+   "elapsed_s": 5.34,
+   "success": false,
+   "iou": 0.9623505976095618,
+   "param_error": 0.04634652556648363,
+   "baseline": {
+    "loss": null,
+    "iou": null,
+    "param_error": null,
+    "evaluations": null
+   }
+  }
+ ],
+ "summary": {
+  "passed": 1,
+  "total": 15,
+  "beats_baseline": 0,
+  "compared_with_baseline": 0,
+  "settings": {
+   "method": "random",
+   "budget": 1500,
+   "seed": 42,
+   "resolution": 96,
+   "target_resolution": 192,
+   "base": {
+    "max_iter": 200,
+    "escape_radius": 4.0
+   },
+   "view": {
+    "center_x": 0.0,
+    "center_y": 0.0,
+    "span": 3.2,
+    "rotation": 0.0
+   }
+  },
+  "engine_version": "ffengine-1.0.0",
+  "machine": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "python": "3.12.10",
+  "total_elapsed_s": 111.2
+ }
+}

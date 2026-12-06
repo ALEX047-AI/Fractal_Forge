@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* FractalForge design tokens (from the approved Base44 design), scoped to .ff-root. */
+.ff-root {
+  --ff-bg: 8 11 18;
+  --ff-work: 13 17 27;
+  --ff-panel: 18 24 36;
+  --ff-raise: 25 33 48;
+  --ff-ink: 232 237 247;
+  --ff-dim: 148 163 184;
+  --ff-mute: 100 116 139;
+  --ff-line: 38 49 67;
+  --ff-accent: 139 92 246;
+  --ff-cyan: 34 211 238;
+  --ff-ok: 52 211 153;
+  --ff-warn: 251 191 36;
+  --ff-err: 248 113 113;
+  color-scheme: dark;
+  background: rgb(var(--ff-bg));
+  color: rgb(var(--ff-ink));
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ff-root.ff-light {
+  --ff-bg: 243 245 249;
+  --ff-work: 235 239 245;
+  --ff-panel: 255 255 255;
+  --ff-raise: 248 250 253;
+  --ff-ink: 15 23 42;
+  --ff-dim: 71 85 105;
+  --ff-mute: 108 122 140;
+  --ff-line: 205 214 226;
+  --ff-accent: 109 40 217;
+  --ff-cyan: 8 145 178;
+  --ff-ok: 5 150 105;
+  --ff-warn: 180 83 9;
+  --ff-err: 220 38 38;
+  color-scheme: light;
+}
+html, body, #root { height: 100%; margin: 0; }
+body { background: rgb(8 11 18); }
+.ff-root ::selection { background: rgb(var(--ff-accent) / 0.3); }
+.ff-root :focus-visible { outline: 2px solid rgb(var(--ff-accent) / 0.65); outline-offset: 1px; }
+.ff-root input[type='range'] { accent-color: rgb(var(--ff-accent)); }
+.ff-root input[type='checkbox'] { accent-color: rgb(var(--ff-accent)); }
+.ff-root select option { background: rgb(var(--ff-panel)); color: rgb(var(--ff-ink)); }
+
+.ff-scroll { scrollbar-width: thin; scrollbar-color: rgb(var(--ff-line)) transparent; }
+.ff-scroll::-webkit-scrollbar { width: 9px; height: 9px; }
+.ff-scroll::-webkit-scrollbar-track { background: transparent; }
+.ff-scroll::-webkit-scrollbar-thumb { background-color: rgb(var(--ff-line)); border: 2px solid transparent; background-clip: content-box; border-radius: 8px; }
+.ff-scroll::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--ff-mute)); background-clip: content-box; }
+
+.ff-grid-overlay {
+  background-image: linear-gradient(rgb(var(--ff-ink) / 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--ff-ink) / 0.14) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.ff-checker {
+  background-image: linear-gradient(45deg, rgb(var(--ff-line) / 0.5) 25%, transparent 25%),
+    linear-gradient(-45deg, rgb(var(--ff-line) / 0.5) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgb(var(--ff-line) / 0.5) 75%),
+    linear-gradient(-45deg, transparent 75%, rgb(var(--ff-line) / 0.5) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.ff-fade { animation: ff-fade 0.18s ease-out both; }
+.ff-slide { animation: ff-slide 0.2s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+@keyframes ff-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ff-slide { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ff-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.ff-pulse { animation: ff-pulse 1.2s ease-in-out infinite; }
+
+.ff-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.ff-table thead th {
+  position: sticky; top: 0; background: rgb(var(--ff-panel)); text-align: left; font-weight: 500; font-size: 10px;
+  letter-spacing: 0.06em; text-transform: uppercase; color: rgb(var(--ff-mute)); padding: 6px 8px;
+  border-bottom: 1px solid rgb(var(--ff-line)); white-space: nowrap;
+}
+.ff-table tbody td { padding: 5px 8px; border-bottom: 1px solid rgb(var(--ff-line) / 0.55); font-variant-numeric: tabular-nums; }
+.ff-table tbody tr:hover { background: rgb(var(--ff-raise)); }
+.ff-table .num { text-align: right; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; }
+
+.ff-prose p { margin: 0 0 0.6em; line-height: 1.6; }
+.ff-prose h3 { font-size: 13px; font-weight: 600; margin: 1em 0 0.4em; }
+.ff-prose code { font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 11px; background: rgb(var(--ff-raise)); padding: 0 3px; border-radius: 2px; }
+
+.ff-root.ff-reduce .ff-fade, .ff-root.ff-reduce .ff-slide, .ff-root.ff-reduce .ff-pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ff-fade, .ff-slide, .ff-pulse { animation: none; } }
