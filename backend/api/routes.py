@@ -21,6 +21,8 @@ from ..core.compute import FractalParams
 from ..core.escape import make_step
 from ..core.mandelbulb import Camera, render_3d
 from ..discovery import DEFAULT_SPACES, DEFAULT_WEIGHTS, METRIC_KEYS, run_search
+from ..errors import FFError, pick_lang
+from ..errors import payload as error_payload
 from ..formula import EXAMPLES, FUNCTIONS, FormulaError, analyze
 from ..jobs import JOBS, Job
 from ..render.colorize import COLOR_MODES, ColorParams
@@ -396,6 +398,11 @@ def library_delete(collection: str, item_id: str) -> dict[str, Any]:
 
 
 def install_error_handlers(app: Any) -> None:
+    @app.exception_handler(FFError)
+    async def _ff_error(request: Request, exc: FFError) -> JSONResponse:
+        return JSONResponse(error_payload(exc, pick_lang(request.headers.get("accept-language"))),
+                            status_code=exc.status)
+
     @app.exception_handler(store.ProjectError)
     async def _project_error(_: Request, exc: store.ProjectError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=422)
