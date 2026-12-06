@@ -4,7 +4,6 @@ const common: Dict = {
   'app.name': ['FractalForge', 'FractalForge'],
   'app.subtitle': ['Бесконечная геометрия', 'Infinite Geometry'],
   'app.lab': ['Sukharev Engineering Lab', 'Sukharev Engineering Lab'],
-  'app.version': ['v1.0.0-rc.1', 'v1.0.0-rc.1'],
   'app.backendDown': [
     'Сервер вычислений недоступен. Запустите backend (см. README).',
     'Computation server is unreachable. Start the backend (see README).'

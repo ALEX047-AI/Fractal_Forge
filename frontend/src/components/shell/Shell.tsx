@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { APP_VERSION } from '../../lib/version';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -227,7 +228,7 @@ function StatusBar() {
           {health ? (health.jit_available ? `Numba JIT · ${health.engine}` : `NumPy · ${health.engine}`) : '—'}
         </span>
       </span>
-      <span className="text-ff-mute/70">{t('app.version')}</span>
+      <span className="text-ff-mute/70">{`v${APP_VERSION}`}</span>
     </footer>
   );
 }

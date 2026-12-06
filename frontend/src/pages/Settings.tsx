@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { APP_VERSION } from '../lib/version';
 import { errorText } from '../api/client';
 import { Check, Info, RefreshCw, Trash2 } from 'lucide-react';
 import FFLogo from '../components/Logo';
@@ -83,7 +84,7 @@ export default function Settings() {
             <h1 className="text-[16px] font-semibold tracking-tight text-ff-ink">{t('nav.settings')}</h1>
             <p className="text-[11px] text-ff-mute">{t('set.subtitle')}</p>
           </div>
-          <Chip tone="accent">{t('app.version')}</Chip>
+          <Chip tone="accent">{`v${APP_VERSION}`}</Chip>
         </div>
 
         <div className="grid gap-2 lg:grid-cols-2">
@@ -313,7 +314,7 @@ export default function Settings() {
                 {t('app.backendDown')} {catalogError}
               </Note>
             ) : null}
-            <KeyValue label={t('set.appVersion')} value="1.0.0-rc.1" />
+            <KeyValue label={t('set.appVersion')} value={APP_VERSION} />
             <KeyValue label={t('set.serverVersion')} value={health?.version ?? '—'} />
             <KeyValue label={t('set.engineId')} value={health?.engine ?? catalog?.engine ?? '—'} />
             <KeyValue
@@ -367,7 +368,7 @@ export default function Settings() {
               <FFLogo size={40} />
               <div className="min-w-0 space-y-1.5">
                 <div>
-                  <div className="text-[13px] font-semibold text-ff-ink">FractalForge 1.0.0-rc.1</div>
+                  <div className="text-[13px] font-semibold text-ff-ink">FractalForge {APP_VERSION}</div>
                   <div className="text-[10.5px] text-ff-mute">{t('app.subtitle')} · Sukharev Engineering Lab</div>
                 </div>
                 <p className="text-[11px] leading-relaxed text-ff-dim">{t('set.aboutText')}</p>

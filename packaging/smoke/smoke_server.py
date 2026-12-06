@@ -9,6 +9,7 @@ SciPy optimisation (inverse search), Pillow PNG encoding and the static UI.
 Exits non-zero on the first failure. Uses only the standard library so it can
 run on a machine without the project's Python environment.
 """
+
 from __future__ import annotations
 
 import json
@@ -31,8 +32,15 @@ def main() -> int:
     token = secrets.token_hex(16)
     data = tempfile.mkdtemp(prefix="ff-smoke-")
     env = dict(os.environ, FF_API_TOKEN=token, FRACTALFORGE_DATA=data)
-    proc = subprocess.Popen([*cmd, "--port", "0"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
-                            text=True, encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(
+        [*cmd, "--port", "0"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env=env,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     port = None
     t0 = time.time()
     lines = []
@@ -55,10 +63,12 @@ def main() -> int:
         base = f"http://127.0.0.1:{port}"
 
         def call(path: str, body: dict | None = None, token_ok: bool = True) -> tuple[int, bytes, dict]:
-            req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(),
-                                         headers={"Content-Type": "application/json",
-                                                  **({"X-FF-Token": token} if token_ok else {})},
-                                         method="GET" if body is None else "POST")
+            req = urllib.request.Request(
+                base + path,
+                data=None if body is None else json.dumps(body).encode(),
+                headers={"Content-Type": "application/json", **({"X-FF-Token": token} if token_ok else {})},
+                method="GET" if body is None else "POST",
+            )
             try:
                 with urllib.request.urlopen(req, timeout=300) as r:
                     return r.status, r.read(), dict(r.headers)
@@ -73,19 +83,27 @@ def main() -> int:
         checks.append((f"health {health.get('version')} jit={health.get('jit')}", status == 200))
         status, body, _ = call("/api/render", {"fractal": "mandelbrot", "width": 320, "height": 200})
         checks.append(("Mandelbrot PNG render", status == 200 and body[:8] == b"\x89PNG\r\n\x1a\n"))
-        status, body, headers = call("/api/render", {"fractal": "formula", "formula": "z^3 + c", "width": 160,
-                                                     "height": 100, "center_x": 0, "span": 3})
+        status, body, headers = call(
+            "/api/render",
+            {"fractal": "formula", "formula": "z^3 + c", "width": 160, "height": 100, "center_x": 0, "span": 3},
+        )
         stats = json.loads(headers.get("X-FF-Stats") or headers.get("x-ff-stats") or "{}")
         checks.append((f"formula render (engine {stats.get('engine', '?')})", status == 200))
-        status, body, _ = call("/api/inverse/mask/from-params", {"params": {"fractal": "julia", "c_re": -1, "c_im": 0,
-                                                                           "span": 3.2, "center_x": 0},
-                                                                "width": 64, "height": 64})
+        status, body, _ = call(
+            "/api/inverse/mask/from-params",
+            {
+                "params": {"fractal": "julia", "c_re": -1, "c_im": 0, "span": 3.2, "center_x": 0},
+                "width": 64,
+                "height": 64,
+            },
+        )
         if status != 200:
             print("mask request failed:", status, body[:500])
             return 1
         mask = json.loads(body)["mask"]
-        status, body, _ = call("/api/inverse/jobs", {"target": mask, "budget": 200, "resolution": 32,
-                                                    "baseline": False, "top_k": 1})
+        status, body, _ = call(
+            "/api/inverse/jobs", {"target": mask, "budget": 200, "resolution": 32, "baseline": False, "top_k": 1}
+        )
         job = json.loads(body)
         for _ in range(600):
             status, body, _ = call(f"/api/jobs/{job['id']}")
@@ -96,7 +114,7 @@ def main() -> int:
         best = (job.get("result") or {}).get("candidates", [{}])[0].get("free", {})
         checks.append((f"inverse search (SciPy) -> {best}", job["status"] == "completed"))
         status, body, _ = call("/", token_ok=False)
-        checks.append(("static UI served", status == 200 and b"<div id=\"root\"" in body))
+        checks.append(("static UI served", status == 200 and b'<div id="root"' in body))
         ok = True
         for name, passed in checks:
             print(("PASS " if passed else "FAIL ") + name)
