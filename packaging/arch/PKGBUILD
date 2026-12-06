@@ -1,0 +1,42 @@
+# Maintainer: Sukharev Engineering Lab <https://github.com/ALEX047-AI/Fractal_Forge>
+#
+# Repackages the prebuilt release tarball (Electron app + PyInstaller server).
+# Building from source would need the full Node.js and Python toolchains; see
+# docs/BUILD_GUIDE.md for that route.
+pkgname=fractalforge-bin
+_pkgname=fractalforge
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Fractal geometry research and visualisation environment"
+arch=('x86_64')
+url="https://github.com/ALEX047-AI/Fractal_Forge"
+license=('custom')
+depends=('gtk3' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'util-linux-libs' 'libsecret' 'mesa' 'alsa-lib')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+options=('!strip' '!debug')
+install=fractalforge.install
+source=("${_pkgname}-${pkgver}-linux-x64.tar.gz::${url}/releases/download/v${pkgver}/${_pkgname}-${pkgver}-linux-x64.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  install -d "$pkgdir/opt/FractalForge" "$pkgdir/usr/bin"
+  # electron-builder names the top folder after the product; take whatever single folder the tarball has.
+  local top
+  top=$(find "$srcdir" -mindepth 1 -maxdepth 1 -type d | head -n1)
+  cp -a "$top/." "$pkgdir/opt/FractalForge/"
+  ln -s /opt/FractalForge/fractalforge "$pkgdir/usr/bin/fractalforge"
+  install -Dm644 "$pkgdir/opt/FractalForge/resources/app-icon.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/fractalforge.png"
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/fractalforge.desktop" <<DESKTOP
+[Desktop Entry]
+Name=FractalForge
+Comment=Fractal geometry research and visualisation
+Comment[ru]=Исследование и визуализация фрактальной геометрии
+Exec=/opt/FractalForge/fractalforge %U
+Icon=fractalforge
+Terminal=false
+Type=Application
+Categories=Education;Science;Math;Graphics;
+StartupWMClass=FractalForge
+DESKTOP
+}
