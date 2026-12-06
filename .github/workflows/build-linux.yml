@@ -1,0 +1,82 @@
+name: Build Linux
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Built on the oldest supported base (glibc 2.35) so the binaries also run on
+    # newer distributions; the install matrix below verifies that claim.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - name: Packaging tools
+        run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools zstd
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Frontend build
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Package the server (PyInstaller)
+        run: pyinstaller packaging/pyinstaller/fractalforge-server.spec --noconfirm --distpath build/pyinstaller/dist --workpath build/pyinstaller/work
+      - name: Smoke-test the packaged server
+        run: python packaging/smoke/smoke_server.py "$GITHUB_WORKSPACE/build/pyinstaller/dist/fractalforge-server/fractalforge-server"
+      - name: Build packages (AppImage, deb, pacman, rpm, tar.gz)
+        working-directory: desktop
+        run: npm ci && npx electron-builder --linux --x64 --publish never
+      - name: Arch PKGBUILD source tarball
+        run: cp packaging/arch/PKGBUILD packaging/arch/fractalforge.install build/desktop/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: |
+            build/desktop/*.AppImage
+            build/desktop/*.deb
+            build/desktop/*.pkg.tar.zst
+            build/desktop/*.rpm
+            build/desktop/*.tar.gz
+            build/desktop/PKGBUILD
+            build/desktop/fractalforge.install
+          if-no-files-found: error
+          retention-days: 14
+
+  install-test:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Ubuntu 22.04", image: "ubuntu:22.04", kind: deb }
+          - { name: "Ubuntu 24.04", image: "ubuntu:24.04", kind: deb }
+          - { name: "Debian 12", image: "debian:12", kind: deb }
+          - { name: "Debian 13", image: "debian:13", kind: deb }
+          - { name: "Linux Mint 22", image: "linuxmintd/mint22-amd64", kind: deb }
+          - { name: "Kali rolling", image: "kalilinux/kali-rolling", kind: deb }
+          - { name: "Arch Linux", image: "archlinux:latest", kind: pacman }
+          - { name: "Arch Linux (makepkg)", image: "archlinux:latest", kind: makepkg }
+          - { name: "Manjaro", image: "manjarolinux/base:latest", kind: pacman }
+          - { name: "Fedora 41", image: "fedora:41", kind: rpm }
+          - { name: "AppImage on Ubuntu 24.04", image: "ubuntu:24.04", kind: appimage }
+    name: install (${{ matrix.name }})
+    container:
+      image: ${{ matrix.image }}
+      options: --shm-size=1g
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: linux-x64, path: dist }
+      - name: Install, smoke-test, uninstall
+        run: sh packaging/linux/test-install.sh "${{ matrix.kind }}" dist
